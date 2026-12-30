@@ -1,0 +1,128 @@
+# HONOR MagicBook Pro 2020（HBB-WX9）· macOS 26.7.3 Tahoe · MX350 黑苹果实战
+
+> 同型号、同配置的 **HONOR MagicBook Pro 2020**（i5-10210U + Intel UHD 630 + NVIDIA MX350 `10de:1c94` + 16.1″ 1920×1080 eDP）在 macOS 26.7.3 (25G342) 上的 OpenCore + MX350 Metal 驱动补丁、安装说明与性能记录。
+
+本仓库是从一台真实长期调试的机器上整理出来的**可复现指南和本地补丁集**，不是完整 macOS 镜像，也不含任何 NVIDIA 专有固件、Apple 系统二进制或他人私有数据。
+
+---
+
+## 先看结论
+
+这台机器现在已经可以**日常使用**：
+
+- ✅ MX350 通过 `PascalGPU` + `NVMTLDriver`（Metal→Vulkan→NVK）参与系统合成，内屏由 Intel Gen9 显示引擎扫描输出
+- ✅ 1920×1080；有硬件光标、亮度控制、亮度键
+- ✅ 16.1″ 屏幕物理尺寸识别正确（356 × 200 mm）
+- ✅ 电池、Wi‑Fi、蓝牙、内建音频/麦克风、摄像头、触控板/键盘正常
+- ✅ 锁屏/登录窗颜色正常（`l10r` 10-bit → 8-bit 转换已修正）
+- ✅ 无声卡爆音、无 GPU fault、无掉帧计数
+
+**仍然存在的限制**（务必看 [docs/04-performance.md](docs/04-performance.md)）：
+
+- ⛔ **S3 睡眠/唤醒还没有修好**。当前必须保持 `SleepDisabled=1`，不要手动点“睡眠”或合盖睡眠。
+- ⚠️ 桌面合成约 **22–25 fps @ 1080p**（此前样本 10–15 fps），是 Metal-over-Vulkan 软件桥 + RAM 扫描输出的结构上限；原生 Windows 能轻松跑满 60 Hz。
+- ⚠️ MX350 的 NVDEC/NVENC 在硅片上被熔断（0 个物理引擎），视频解码由 CPU 完成。
+- ⚠️ 锁屏动态航拍壁纸会触发 NVMTL 的 MPS Lanczos/imageblock 翻译限制；需要把锁屏 `Idle` 壁纸换成静态 1080p 图（本仓库带脚本）。
+- ⚠️ 仅验证于 macOS 26.7.3 (25G342)。系统更新可能改变驱动 ABI，**不要盲目升级**。
+
+---
+
+## 本机最终状态（2026-12-30）
+
+| 项目 | 值 |
+|---|---|
+| 系统 | macOS 26.7.3 (25G342)，x86_64 |
+| CPU | Intel Core i5-10210U（4C8T，实测约 2.43 GHz，CPU_Speed_Limit=100） |
+| 内存 | 16 GB |
+| 核显 | Intel UHD 630（`ig-platform-id 0x3e9b0009`，`class-code 0x00800500`，作为显示桥） |
+| 独显 | NVIDIA GeForce MX350 `10de:1c94`，2 GB GDDR5，PCIe Gen3 x4 |
+| 内屏 | 16.1″ eDP，1920×1080，内建 |
+| 引导 | OpenCore 1.0.8，SMBIOS `MacBookPro16,1` |
+| 本地 NMIntelFB | 0.2.8 → UUID `58BF6ABA-BD95-34FD-8006-ADBF1BDDF829`，sha256 `c64bae64…` |
+| 本地 PG106Accel | 0.3.3 → UUID `8175832A-8557-30E7-8AAF-E42AE0A19822`，sha256 `bac49aa2…` |
+| 上游 PascalGPU | 0.46.3-v7.1.3 → UUID `F38F3252-D7E0-37E5-ABAF-64A59330FDEB` |
+| AuxKC | sha256 `1e5ed15e…`（NMIntelFB 0.2.8 + PG106Accel 0.3.3 + HighPointIOP/RR + AppleMobileDevice） |
+| GPU 时钟 | MCLK 2502 MHz，NAFLL 锁 1442.812 MHz，Vcore 800 mV，温度约 62 ℃ |
+| 睡眠 | `SleepDisabled=1`，`sleep 0`，`displaysleep 0` |
+
+---
+
+## 仓库里有什么
+
+```
+README.md                     本文件
+CREDITS.md                    所有上游来源、引用与鸣谢
+THIRD_PARTY_LICENSES.md       上游项目自带的三方许可说明（原样保留）
+LICENSE                       GPL-3.0（与上游一致）
+docs/
+  01-system-overview.md       硬件/软件清单、什么是“本机最终状态”
+  02-install-guide.md         从 iGPU 基线到 MX350 Metal 的完整步骤
+  03-troubleshooting.md       黑屏/不配对/锁屏色偏/睡眠等排错与救砖
+  04-performance.md           实测 FPS、相对 Windows 的估算、还能优化什么
+  05-sources-and-versions.md  版本、校验和、上游 commit/issue 索引
+  06-changelog.md             本次从 10-15 fps 走过来时的关键提交记录
+config/
+  config.template.plist       已脱敏的 OpenCore 配置模板（序列号等必须自己生成）
+  boot-args.txt               最终 boot-args
+  nvrm610.conf / nvmtl-allow.txt
+  launchdaemons/              sleepguard、lockwallpaper-guard 两个 LaunchDaemon
+  usr_local_sbin/mx350-lockwallpaper-guard.sh
+patches/
+  NMIntelFB-0.2.8-magicbook-pro-2020.patch   （对上游 0.2.8 源码）
+  PG106Accel-0.3.3-magicbook-pro-2020.patch  （对上游 0.3.3 源码）
+  source/…                    打好补丁后的完整 GPL 源码（方便直接阅读/编译）
+  README.md                   补丁应用顺序与编译命令
+prebuilt/
+  NMIntelFB.kext   PG106Accel.kext          本机验证过的最终二进制
+scripts/
+  verify-state.sh              一键检查 UUID/配对/亮度/EDID/睡眠状态
+  measure-fps.py               采样 PG106AccelStats 得到 fps/ram_wait/ram_copy
+  install-local-kexts.sh       把 prebuilt 安装到 /Library/Extensions 并重建 AuxKC
+  build-from-source.sh         从上游源码应用 patch 并编译（需要 SDK）
+```
+
+---
+
+## 关键补丁（都在本仓库 docs/06-changelog.md 有完整经过）
+
+1. **NMIntelFB 的 gamma-scale 应答**（frame 级 `gslr/gslg/gslb` + 连接级 `rgsc/ggsc/bgsc`，3-word 协议）——补上 `GetThermalCompensationAttributes` 的缺失。
+2. **亮度 probe 参数**（`brightness-probe` / `linear-brightness-probe`，修正 `IODisplay` 只传子字典导致 `kIOReturnError` 的 bug）——消除 `GetUserBrightness` 每秒报错。
+3. **eDP EDID + 物理尺寸**：`imageWidth=356 / imageHeight=200` 修正 30.5″ → 16.1″；`buildEdpEdid()` 返回 128B EDID；`kConnectionSupportsLLDDCSense/HLDDCSense` 放行 `value==NULL` 的 DDC 探测。
+4. **PG106Accel 配对重试**（0.3.3-pgafix）：`pgaKif` INFO 上下文放行、配对失败重试 50 次、诊断属性。
+5. **PG106Accel 无 plane 事务委派**：不再吞掉 `getPlaneIOSurface(0,0)==nullptr` 的 display-pipe 事务，交给 IOAcceleratorFamily2 基类（保底路径）。
+6. **★ 锁屏色偏的最终修复：`l10r` 10-bit → 8-bit 转换**。Tahoe 只把登录窗/锁屏合成成 `l10r`（ARGB2101010）。上游 PG106Accel 的 `PgaXr10Lut` 用的是 `(i-384)>>1` 的扩展范围曲线（512→64，正确 128），把锁屏压得又暗又高对比。改为 NullMoth 的「每通道取 10 位的高 8 位」公式后锁屏颜色恢复。
+7. **锁屏壁纸**：Aerial 动态壁纸的 4K 截图走 MPS Lanczos，NVMTL 翻译 imageblock 非线性格子失败 → 色阶块/抽动。把 wallpaper Store 的 `Idle` 也换成静态 1080p 图并加 `lockwallpaper-guard`。
+8. **睡眠防护**：`pmset -a disablesleep 1` + LaunchDaemon（重启后也会重新设置）。
+
+---
+
+## 快速开始（同型号）
+
+> ⚠️ 仅适用于 **相同的 HONOR MagicBook Pro 2020 HBB-WX9 / i5-10210U / MX350 10de:1c94 / 1920×1080 eDP**。其它型号、其它屏幕（2K/4K/16:10）需要重新计算物理尺寸和 EDID，直接套用可能黑屏。
+
+1. 先按 OpenCore 的标准流程装好一台 **只走 UHD 630 的 iGPU 安全基线**，并准备一个能进 iGPU 系统的 U 盘 EFI 备份。不要跳过这一步。
+2. 按 [docs/02-install-guide.md](docs/02-install-guide.md) 从上游发布下载 `PascalGPU 0.46.3`、`NMIntelFB 0.2.8`、`PG106Accel 0.3.3`、v7.0 的 NVMTL 用户态组件以及 v7.1 的 tools/config。
+3. 用本仓库的 `patches/` 打补丁并编译，或直接使用 `prebuilt/` 里已编译好的两个 kext。
+4. 用 `config/config.template.plist` 合并你自己的 OpenCore 配置（**必须重新生成 SMBIOS 序列号**）。
+5. 部署、重建 AuxKC、重启，然后运行 `scripts/verify-state.sh` 检查。
+6. 如遇任何问题：F12 从 U 盘的安全 iGPU EFI 进入，再按 [docs/03-troubleshooting.md](docs/03-troubleshooting.md) 回退。
+
+仓库不包含苹果系统、NVIDIA 固件或上游的大体积二进制。请按 [docs/05-sources-and-versions.md](docs/05-sources-and-versions.md) 中给出的 GitHub Release 链接自行下载，并校验 SHA-256。
+
+---
+
+## 性能一句话
+
+**同硬件在 macOS 下，CPU 性能基本与 Windows 持平；GPU 的原始 Pascal 算力仍然存在，但显示路径（Metal-over-Vulkan 合成 + CPU 拷贝 + 约 28–31 ms/帧的等待）让 1080p 桌面合成只有 22–25 fps。按 60 Hz 满值折算，日常桌面体验大约是 Windows 原生驱动的 35–40%。** 详细数据、估算依据和“还能不能更快”见 [docs/04-performance.md](docs/04-performance.md)。
+
+---
+
+## 许可与致谢
+
+- 本仓库的本地补丁与文档以 **GPL-3.0-only** 发布，与 `meqinxi-hub/mx350-macos-driver`、`nullmoth/nvidia-macos-driver` 的许可一致。
+- 主要上游与所有引用见 [CREDITS.md](CREDITS.md) 与 [docs/05-sources-and-versions.md](docs/05-sources-and-versions.md)。
+- 没有上游作者（meqinxi-hub、NullMoth、Acidanthera、OpenIntelWireless、VoodooI2C 等）就没有这个项目。
+
+## 免责声明
+
+本项目是个人 Hackintosh 实验记录，与 Apple、NVIDIA、HONOR 无任何关联，不分发任何受版权保护的专有软件/固件。修改 EFI、kext、内核集合有数据丢失或无法启动的风险。请先备份，自担风险。

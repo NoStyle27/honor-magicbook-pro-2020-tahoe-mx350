@@ -1,0 +1,208 @@
+--- a/kexts/PG106Accel/pg106-accel.cpp
++++ b/kexts/PG106Accel/pg106-accel.cpp
+@@ -271,7 +271,17 @@
+     if (!svc) return kIOReturnNotAttached;
+     // Every kif call takes PG106's (or PG106FB's) gate and may sleep. The family's calling contexts are not all
+     // reconstructed, so a call from where sleeping is not allowed is refused here, and the caller takes its fallback.
+-    if (!preemption_enabled() || ml_at_interrupt_context()) return kIOReturnNotPermitted;
++    // Local fix 2026-12-30: PG106FB_KIF_FN_INFO on the NMIntelFB bridge only fills a caller-provided struct and
++    // never sleeps; allow it from the 100ms pre-pair poll timer even if the context guard flags it. Otherwise the
++    // boot-time pairing race (PG106Accel polls before NMIntelFB publishes AGDCUp) becomes a permanent failure and
++    // WindowServer falls back to software rendering (no wallpaper/glass, very slow).
++    const bool isFbInfo = (strcmp(fn, PG106FB_KIF_FN_INFO) == 0);
++    const bool badCtx = (!preemption_enabled() || ml_at_interrupt_context());
++    if (badCtx && !isFbInfo) return kIOReturnNotPermitted;
++    if (badCtx && isFbInfo) {
++        static unsigned ctxLogs;
++        if (ctxLogs < 4) { ctxLogs++; PGA_LOG("pgaKif %s bypassing context guard (preempt=%d intr=%d)", fn, preemption_enabled() ? 1 : 0, ml_at_interrupt_context() ? 1 : 0); }
++    }
+     const OSSymbol *sym = pgaCachedSym(fn);
+     if (!sym) return kIOReturnNoMemory;
+     IOReturn r = svc->callPlatformFunction(sym, false, req, (void *)(uintptr_t)PG106_KIF_ABI, nullptr, nullptr);
+@@ -683,6 +693,7 @@
+     IOService *fFB[kPgaMaxHeads] = {};     // paired framebuffers with display pipes
+     IOLock *fPairLock = nullptr;           // serialises pairing (found_framebuffer may sleep in the family)
+     bool fFBDecided[kPgaMaxHeads] = {};
++    unsigned fPairAttempts[kPgaMaxHeads] = {};   // local fix: bounded retries for transient pairLocked failures
+     bool fPairFailed = false;
+     enum pga_fb_verdict fFBVerdict = PGA_FB_NOT_READY;
+     IOAccelDisplayMachine *fDM = nullptr;
+@@ -1037,7 +1048,16 @@
+ {
+     pgaKifInit(*out);
+     pgaTrail("info-enter");
+-    const bool ok = pgaKif(fb, PG106FB_KIF_FN_INFO, out) == kIOReturnSuccess;
++    const IOReturn rc = pgaKif(fb, PG106FB_KIF_FN_INFO, out);
++    const bool ok = rc == kIOReturnSuccess;
++    if (!ok) {
++        static unsigned failLogs;
++        if (failLogs++ < 8)
++            PGA_LOG("pgaFbInfo(%s) failed rc=0x%x (preempt=%d intr=%d size=%u abi=0x%x online=%u kva=0x%llx bar1=0x%llx %ux%u)",
++                    fb ? fb->getName() : "?", (unsigned)rc, preemption_enabled() ? 1 : 0, ml_at_interrupt_context() ? 1 : 0,
++                    (unsigned)out->size, (unsigned)out->abi, (unsigned)out->online, (unsigned long long)out->kva,
++                    (unsigned long long)out->bar1_phys, (unsigned)out->width, (unsigned)out->height);
++    }
+     pgaTrail(ok ? "info-ok" : "info-fail");
+     return ok;
+ }
+@@ -1252,19 +1272,6 @@
+ 
+ // Between pgaCopyEnter and pgaCopyLeave. Stops before the next row once GPU_OFF raised the flag (false: not all copied),
+ // so the GPU_OFF handler's wait is one row at most.
+-struct PgaXr10Lut {
+-    uint8_t t[1024];
+-    constexpr PgaXr10Lut() : t{} {
+-        for (int i = 0; i < 1024; i++) {
+-            int c = i - 384;
+-            if (c < 0) c = 0;
+-            else if (c > 510) c = 510;
+-            t[i] = (uint8_t)(c >> 1);
+-        }
+-    }
+-};
+-static constexpr PgaXr10Lut kPgaXr10Lut{};
+-
+ static bool pgaHasClflushopt()
+ {
+     static int sHas = -1;
+@@ -1336,7 +1343,6 @@
+                        PgaRowHash *hs = &gPgaRowHashMain, bool flush = false)
+ {
+     const uint32_t nw = wbytes / 4;
+-    const uint8_t *const lut = kPgaXr10Lut.t;
+     const bool canHash = (h <= kPgaMaxHashRows) && (((uintptr_t)src & 7u) == 0u);
+     const bool reuse = canHash && hs->valid &&
+         hs->dst == (uintptr_t)dst && hs->dpitch == dpitch &&
+@@ -1361,18 +1367,24 @@
+         const uint32_t *sp = (const uint32_t *)(src + (uint64_t)y * spitch);
+         bool didNt = false;
+         if (fmt == 0x6c313072u) {
++            // gamma10 (2026-12-30): l10r is plain ARGB2101010 (alpha 31-30, R 29-20, G 19-10, B 9-0).
++            // Keep the top 8 bits of each 10-bit channel: same as NullMoth's nv_iop_l10r_to_x8r8g8b8().
++            // The previous "XR10" LUT (i-384)>>1 mapped code 384..894 to 0..255 - a limited/extended-range
++            // curve that darkened the login window / lock screen and raised contrast.  Tahoe composites
++            // exactly the login window and lock screen into l10r; after login surfaces are BGRA again,
++            // so only the lock screen looked 'missing gamma'.
+             uint64_t *d64 = (uint64_t *)db;
+             uint32_t x = 0;
+             for (; x + 1 < nw; x += 2) {
+                 const uint32_t p0 = sp[x];
+                 const uint32_t p1 = sp[x + 1];
+-                const uint32_t o0 = 0xff000000u | ((uint32_t)lut[(p0 >> 20) & 0x3ffu] << 16) | ((uint32_t)lut[(p0 >> 10) & 0x3ffu] << 8) | lut[p0 & 0x3ffu];
+-                const uint32_t o1 = 0xff000000u | ((uint32_t)lut[(p1 >> 20) & 0x3ffu] << 16) | ((uint32_t)lut[(p1 >> 10) & 0x3ffu] << 8) | lut[p1 & 0x3ffu];
++                const uint32_t o0 = 0xff000000u | ((p0 >> 6) & 0x00ff0000u) | ((p0 >> 4) & 0x0000ff00u) | ((p0 >> 2) & 0x000000ffu);
++                const uint32_t o1 = 0xff000000u | ((p1 >> 6) & 0x00ff0000u) | ((p1 >> 4) & 0x0000ff00u) | ((p1 >> 2) & 0x000000ffu);
+                 d64[x >> 1] = (uint64_t)o0 | ((uint64_t)o1 << 32);
+             }
+             if (x < nw) {
+                 const uint32_t p0 = sp[x];
+-                ((uint32_t *)db)[x] = 0xff000000u | ((uint32_t)lut[(p0 >> 20) & 0x3ffu] << 16) | ((uint32_t)lut[(p0 >> 10) & 0x3ffu] << 8) | lut[p0 & 0x3ffu];
++                ((uint32_t *)db)[x] = 0xff000000u | ((p0 >> 6) & 0x00ff0000u) | ((p0 >> 4) & 0x0000ff00u) | ((p0 >> 2) & 0x000000ffu);
+             }
+         } else if (fmt == 0x5231306bu || fmt == 0x77333072u) {
+             uint64_t *d64 = (uint64_t *)db;
+@@ -1702,7 +1714,22 @@
+     PG106Accel *a = gPga;
+     if (!a || !txn || !gW.lock) return kIOReturnNotReady;
+     IOSurface *s = txn->getPlaneIOSurface(0, 0);
+-    if (!s) return kIOReturnSuccess;   // nothing to show: the screen keeps its picture
++    if (!s) {
++        // gamma8 (2026-12-30): with an accelerator display pipe active, Tahoe sends the gamma tables as
++        // plane-less display-pipe transactions and NEVER calls IOFramebuffer::setGammaTable itself.
++        // Returning success here (the old "nothing to show: keep the picture") swallowed that calibration,
++        // leaving the login window / lock screen without gamma (dark, high contrast, oversaturated) while
++        // the user session after unlock still looked normal.  Hand plane-less transactions to the
++        // IOAcceleratorFamily2 base implementation: it forwards the gamma to the pipe's IOFramebuffer
++        // (NMIntelFB::setGammaTable -> LGC_PALETTE).  A flip transaction always has a plane 0 surface.
++        const IOReturn br = IOAccelDisplayPipe::performTransaction(txn);
++        static unsigned emptyTxn;
++        if (emptyTxn++ < 8) {
++            pgaTrail("perf-empty");
++            PGA_LOG("iop: plane-less transaction -> 0x%x (base)", (unsigned)br);
++        }
++        return br;
++    }
+     const unsigned head = (unsigned)a->headForPipe(this);
+     PgaHeadSlot &hs = gW.h[head < PG106Accel::kPgaMaxHeads ? head : 0];
+     if (!hs.kick) return kIOReturnNotReady;
+@@ -2049,6 +2076,10 @@
+     f.same_pci = fbIsOurs(fb);
+     f.has_abi = pgaReadAbi(fb, "PG106FBKifABI", &f.abi);
+     f.mode_display = fModeDisplay;
++    bool dbgKvaOk = false, dbgKifOk = false;
++    IOReturn dbgInfoRc = kIOReturnSuccess;
++    unsigned dbgOnline = 0;
++    uint32_t dbgCaps = 0;
+     IOLockLock(fLock);
+     f.pg106_ready = fReady;
+     const unsigned maxH = panelTest ? kPgaMaxHeads : 1u;
+@@ -2062,7 +2093,8 @@
+     if (f.is_pg106fb && f.same_pci && f.has_abi) {
+         // a frame path needs either PG106 VRAM or a CPU mapping of PG106FB's own scanout (its kva or BAR1 address)
+         struct pg106fb_kif_info info;
+-        const bool kva = pgaFbInfo(fb, &info) && info.online &&
++        const bool infoOk = pgaFbInfo(fb, &info);
++        const bool kva = infoOk && info.online &&
+                          (info.kva || info.bar1_phys) &&
+                          info.width > 0 && info.height > 0 &&
+                          info.pitch >= info.width * 4;
+@@ -2071,6 +2103,8 @@
+         const bool kifOk = fKifOK && fVramAllowed;
+         if (!fChan || fChanDead) caps &= ~PG106_KIF_CAP_COPY;
+         IOLockUnlock(fLock);
++        dbgKvaOk = kva; dbgKifOk = kifOk; dbgCaps = caps; dbgOnline = info.online;
++        (void)dbgInfoRc;
+         f.frame_path = pga_choose_path(kifOk, caps, fCeAllowed, kva) != PGA_PATH_NONE;
+         // Ordered bring-up: for the real Intel panel, do not expose the accelerator
+         // display pipe until NMIntelFB's AGDC is up (avoids WindowServer seeing a
+@@ -2090,6 +2124,13 @@
+         }
+     }
+     const enum pga_fb_verdict v = pga_fb_decide(&f);
++    if (panelTest && v != PGA_FB_ACCEPT) {
++        char dbg[200];
++        snprintf(dbg, sizeof dbg, "verdict=%d frame_path=%d kva=%d online=%u kifOk=%d caps=0x%x ce=%d agdc=%d",
++                 (int)v, f.frame_path, dbgKvaOk ? 1 : 0, dbgOnline, dbgKifOk ? 1 : 0, dbgCaps, fCeAllowed ? 1 : 0,
++                 fb && fb->getProperty("NMIntelFBAGDCUp") == kOSBooleanTrue ? 1 : 0);
++        setProperty("PG106AccelFbProbe", dbg);
++    }
+     for (unsigned i = 0; i < kPgaMaxHeads; i++) {
+         if (fb && fb == fFBCand[i]) { fFBVerdict = v; fFBDecided[i] = !pga_fb_retry_later(v); }
+     }
+@@ -2193,8 +2234,16 @@
+         if (cand && !paired && fbAcceptable((IOFramebuffer *)cand, true)) {
+             PGA_LOG("pairing %s with framebuffer[%u] (%s)", why, i, cand->getName());
+             enum pga_path p = PGA_PATH_NONE;
+-            if (!pairLocked(cand, &p)) { fFBDecided[i] = true; fPairFailed = true; }
+-            else { anyPaired = true; pairedPath = p; }
++            if (!pairLocked(cand, &p)) {
++                // Local fix 2026-12-30: do not treat a transient failure as final immediately. Retry at the 100ms
++                // pre-pair poll rate for up to 50 attempts (5s) before giving up, so a framebuffer that is still
++                // completing bring-up can still pair instead of leaving WindowServer on the software renderer.
++                if (++fPairAttempts[i] < 50) {
++                    static unsigned retryLogs;
++                    if (retryLogs++ < 4) PGA_LOG("pairing %s with framebuffer[%u] failed transiently (attempt %u), will retry",
++                                                 why, i, fPairAttempts[i]);
++                } else { fFBDecided[i] = true; fPairFailed = true; }
++            } else { anyPaired = true; pairedPath = p; }
+         }
+         if (cand) cand->release();
+     }
+@@ -2234,7 +2283,7 @@
+         }
+         if (slot >= 0) {
+             old = fFBCand[slot];
+-            fb->retain(); fFBCand[slot] = fb; fFBDecided[slot] = false;
++            fb->retain(); fFBCand[slot] = fb; fFBDecided[slot] = false; fPairAttempts[slot] = 0;
+         }
+     }
+     IOLockUnlock(fLock);
+@@ -2274,7 +2323,7 @@
+                     for (unsigned i = 0; i < kPgaMaxHeads; i++) if (!fFBCand[i]) { slot = (int)i; break; }
+                 }
+                 if (slot >= 0 && !fFBCand[slot]) {
+-                    fb->retain(); fFBCand[slot] = fb; fFBDecided[slot] = false;
++                    fb->retain(); fFBCand[slot] = fb; fFBDecided[slot] = false; fPairAttempts[slot] = 0;
+                     addedAny = true;
+                 }
+             }
