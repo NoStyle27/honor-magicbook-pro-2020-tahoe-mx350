@@ -6,6 +6,8 @@
 
 ## ⬇️ 直接下载（已打包）
 
+**GitHub Release v1.1（Assets 里有以下四个文件）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.1>**
+
 | 下载 | 大小 | 内容 |
 |---|---:|---|
 | [mx350-tahoe-runtime-v1.0.tar.gz](dist/mx350-tahoe-runtime-v1.0.tar.gz) | 66 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、6 个 LaunchDaemon、文档与安装脚本 |

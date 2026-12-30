@@ -1,6 +1,8 @@
 # dist/ — 可直接下载的打包
 
-这个目录里的文件就是**不用自己拼上游**的下载包（都在 GitHub 仓库里，直接点即可下载）。
+这个目录里的文件就是**不用自己拼上游**的下载包。
+
+**推荐从 GitHub Release v1.1 下载四个 Assets：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.1>**（内容与这里的 dist 文件相同）。
 
 | 文件 | 大小 | 说明 |
 |---|---:|---|

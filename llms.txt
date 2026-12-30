@@ -13,6 +13,8 @@
 
 ## Downloads
 
+- [GitHub Release v1.1 assets](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.1): runtime / EFI / source / SHA256SUMS，四个文件。
+
 - [dist/](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/tree/main/dist): runtime 打包、EFI 打包、源码包、SHA256SUMS。
 - 发布包直接从仓库 `dist/` 下载；源码也可以在 GitHub 的 Code → Download ZIP 获得。
 - 不含 NVIDIA 固件（须用户按上游说明从合法来源提取 `fw580`）。

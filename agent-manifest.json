@@ -47,8 +47,8 @@
   "downloads": [
     {
       "file": "dist/mx350-tahoe-runtime-v1.0.tar.gz",
-      "bytes": 69670866,
-      "sha256": "dd7cd74ae1531fec8f75cf50b621dc72e1d3fba42084c35f5b07d68705b27358",
+      "bytes": 69671166,
+      "sha256": "91cf5fc51da91fd4fd9a9b0f116a1120d9ba24dda08f5c2468e1750224c180a7",
       "role": "runtime",
       "contains": [
         "Library/GPUBundles",
@@ -61,8 +61,8 @@
     },
     {
       "file": "dist/mx350-tahoe-efi-v1.0.tar.gz",
-      "bytes": 77732757,
-      "sha256": "b6dc295bcf5981fbf6d11251b386322b8a9473b893f44518b9c724a67fa53393",
+      "bytes": 77732731,
+      "sha256": "4ae154e1fabba1071bdce973f24dc93b555b0d705697d66b1f1c5485414d22fd",
       "role": "efi",
       "contains": [
         "EFI/OC ACPI,Drivers,Kexts,Resources,Tools,OpenCore.efi",
@@ -122,5 +122,6 @@
     "gpu": "ioreg -r -c PascalGPU -d 1 -w0 | grep -E 'PS-(version|mclk-mhz|nv-fault-count|nv-hw-channels-active|pcie-link)'",
     "state": "bash scripts/verify-state.sh",
     "preflight": "bash scripts/preflight.sh"
-  }
+  },
+  "release_url": "https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.1"
 }

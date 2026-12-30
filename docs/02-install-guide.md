@@ -12,7 +12,7 @@
 
 ## 0.5 最省事：直接用本仓库 dist 分发包
 
-`dist/mx350-tahoe-runtime-v1.0.tar.gz`、`dist/mx350-tahoe-efi-v1.0.tar.gz` 是本机验证过的完整文件集，
+GitHub Release v1.1（<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.1>）的 Assets 与 `dist/` 里有 `mx350-tahoe-runtime-v1.0.tar.gz`、`mx350-tahoe-efi-v1.0.tar.gz`、`mx350-tahoe-source-v1.0.tar.gz`、`SHA256SUMS.txt`。这些是本机验证过的完整文件集，
 不用自己追上游 release 拼装。先 `shasum -a 256 -c dist/SHA256SUMS.txt` 校验，然后：
 
 ```bash
