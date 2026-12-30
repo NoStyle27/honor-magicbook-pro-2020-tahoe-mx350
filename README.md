@@ -4,6 +4,28 @@
 
 本仓库是从一台真实长期调试的机器上整理出来的**可复现指南和本地补丁集**，不是完整 macOS 镜像，也不含任何 NVIDIA 专有固件、Apple 系统二进制或他人私有数据。
 
+## ⬇️ 直接下载（已打包）
+
+| 下载 | 大小 | 内容 |
+|---|---:|---|
+| [mx350-tahoe-runtime-v1.0.tar.gz](dist/mx350-tahoe-runtime-v1.0.tar.gz) | 66 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、6 个 LaunchDaemon、文档与安装脚本 |
+| [mx350-tahoe-efi-v1.0.tar.gz](dist/mx350-tahoe-efi-v1.0.tar.gz) | 74 MB | 同型号可用 `EFI/`（ACPI / Drivers / Kexts / Resources / OpenCore.efi）；**只有脱敏 config 模板，没有个人 SMBIOS** |
+| [mx350-tahoe-source-v1.0.tar.gz](dist/mx350-tahoe-source-v1.0.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、中文文档的完整快照（`.git`/`dist` 除外） |
+| [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) | — | 下载后先 `shasum -a 256 -c dist/SHA256SUMS.txt` |
+
+> 固件不进包（遵守上游与 NVIDIA 许可）：需要按 docs/02 从合法的 Linux 固件/NVIDIA 580.196.11 提取 `fw580` 到 `/usr/local/share/pascalgpu/fw580`。  
+> 包内程序与文档的许可/版权仍属于各自作者；请保留 `LICENSE`、`THIRD_PARTY_LICENSES.md`、`CREDITS.md`。
+
+## 🤖 这个项目最好交给 AI Agent 使用
+
+它要改内核集合、kext、EFI、SMBIOS，并不适合“双击安装”。**推荐把本仓库链接丢给你使用的 coding agent**，让它先读：
+
+- **[AGENTS.md](AGENTS.md)** — 硬条件、不要做的事、安装/回退顺序和成功判定
+- **[agent-manifest.json](agent-manifest.json)** — 机器可读的目标机器、文件校验值、期望 UUID/检查项
+- **[llms.txt](llms.txt)** — 一张给模型的文档索引
+
+`AGENTS.md` 开头有可以复制给 agent 的一句话提示。Agent 必须先运行 `bash scripts/preflight.sh`、确认有 iGPU 安全 U 盘 EFI、做备份，然后才能动手。
+
 ---
 
 ## 先看结论
@@ -52,9 +74,13 @@
 
 ```
 README.md                     本文件
+AGENTS.md                     给 AI Agent 的入口：硬规则、执行顺序、验证表
+llms.txt                      给 LLM 的文档索引
+agent-manifest.json           机器可读的目标/校验/验收条件
 CREDITS.md                    所有上游来源、引用与鸣谢
 THIRD_PARTY_LICENSES.md       上游项目自带的三方许可说明（原样保留）
 LICENSE                       GPL-3.0（与上游一致）
+dist/                         可直接下载的 runtime / EFI / source 打包 + SHA256SUMS
 docs/
   01-system-overview.md       硬件/软件清单、什么是“本机最终状态”
   02-install-guide.md         从 iGPU 基线到 MX350 Metal 的完整步骤
@@ -77,6 +103,9 @@ prebuilt/
   NMIntelFB.kext   PG106Accel.kext          本机验证过的最终二进制
 scripts/
   verify-state.sh              一键检查 UUID/配对/亮度/EDID/睡眠状态
+  preflight.sh                 安装前的只读硬件/系统/回退条件检查
+  install-runtime.sh           从 dist runtime 包安装并重建 AuxKC
+  install-efi.sh               把 EFI 包复制到挂载的 EFI 分区（保留现有 config）
   measure-fps.py               采样 PG106AccelStats 得到 fps/ram_wait/ram_copy
   install-local-kexts.sh       把 prebuilt 安装到 /Library/Extensions 并重建 AuxKC
   build-from-source.sh         从上游源码应用 patch 并编译（需要 SDK）
@@ -102,13 +131,13 @@ scripts/
 > ⚠️ 仅适用于 **相同的 HONOR MagicBook Pro 2020 HBB-WX9 / i5-10210U / MX350 10de:1c94 / 1920×1080 eDP**。其它型号、其它屏幕（2K/4K/16:10）需要重新计算物理尺寸和 EDID，直接套用可能黑屏。
 
 1. 先按 OpenCore 的标准流程装好一台 **只走 UHD 630 的 iGPU 安全基线**，并准备一个能进 iGPU 系统的 U 盘 EFI 备份。不要跳过这一步。
-2. 按 [docs/02-install-guide.md](docs/02-install-guide.md) 从上游发布下载 `PascalGPU 0.46.3`、`NMIntelFB 0.2.8`、`PG106Accel 0.3.3`、v7.0 的 NVMTL 用户态组件以及 v7.1 的 tools/config。
-3. 用本仓库的 `patches/` 打补丁并编译，或直接使用 `prebuilt/` 里已编译好的两个 kext。
+2. 下载上面 `dist/` 的 **runtime** 和 **EFI** 包，先用 `shasum -a 256 -c dist/SHA256SUMS.txt` 校验；按 docs/02 从合法来源准备 NVIDIA 固件 `fw580`（包内不含）。
+3. 解压 runtime 包，运行 `sudo bash scripts/install-runtime.sh`（已含编译好的 NMIntelFB/PG106Accel；想自己编译再用 `patches/` 与 `build-from-source.sh`）。EFI 包用 `sudo bash scripts/install-efi.sh /Volumes/EFI` 或手动部署。
 4. 用 `config/config.template.plist` 合并你自己的 OpenCore 配置（**必须重新生成 SMBIOS 序列号**）。
 5. 部署、重建 AuxKC、重启，然后运行 `scripts/verify-state.sh` 检查。
 6. 如遇任何问题：F12 从 U 盘的安全 iGPU EFI 进入，再按 [docs/03-troubleshooting.md](docs/03-troubleshooting.md) 回退。
 
-仓库不包含苹果系统、NVIDIA 固件或上游的大体积二进制。请按 [docs/05-sources-and-versions.md](docs/05-sources-and-versions.md) 中给出的 GitHub Release 链接自行下载，并校验 SHA-256。
+**NVIDIA 固件、Apple 系统文件不在仓库里**；`docs/05-sources-and-versions.md` 记录了所有上游来源与版本，`dist/README.md` 说明每个压缩包怎么用。
 
 ---
 
@@ -122,7 +151,7 @@ scripts/
 
 - 本仓库的本地补丁与文档以 **GPL-3.0-only** 发布，与 `meqinxi-hub/mx350-macos-driver`、`nullmoth/nvidia-macos-driver` 的许可一致。
 - 主要上游与所有引用见 [CREDITS.md](CREDITS.md) 与 [docs/05-sources-and-versions.md](docs/05-sources-and-versions.md)。
-- 没有上游作者（meqinxi-hub、NullMoth、Acidanthera、OpenIntelWireless、VoodooI2C 等）就没有这个项目。
+- **最该感谢的是 [meqinxi-hub](https://github.com/meqinxi-hub/mx350-macos-driver)**（大部分 MX350 驱动的作者）和 **[NullMoth](https://github.com/nullmoth/nvidia-macos-driver)**（NVMTL/NVK 桥、NMIntelFB/PG106Accel 的上游）。也感谢 **Acidanthera、OpenIntelWireless、VoodooI2C、Mesa、LLVM、Khronos** 等项目的作者——没有他们，就没有这个项目。完整名单见 [CREDITS.md](CREDITS.md)。
 
 ## 免责声明
 

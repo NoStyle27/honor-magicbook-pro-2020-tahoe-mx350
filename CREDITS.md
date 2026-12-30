@@ -1,27 +1,34 @@
 # 致谢与来源 / Credits
 
-本仓库是站在大量开源工作上做的**本地适配层**，只包含我们这台 HONOR MagicBook Pro 2020 上的补丁、配置、脚本和中文文档。没有下面这些项目与他们的作者，就没有这个结果。
+> 这份名单不是机械的“参考链接”。这个仓库只是最后那颗螺丝；真正把 MX350 在 macOS 上从“不可能”做成“能用”、把大多数深坑先趟过的人，都写在这里。
+> **如果你因为本项目受益，请先去上游仓库点 star、报问题或补一页文档。** 我们能补上的，是别人已经铺好的路。
 
 ## 1. 核心驱动（本仓库的直接上游）
 
-### meqinxi-hub / mx350-macos-driver
+# <strong>meqinxi-hub</strong> — <a href="https://github.com/meqinxi-hub/mx350-macos-driver">mx350-macos-driver</a> 的作者
+
+**没有 meqinxi-hub，就没有这个项目的任何一帧。** 从 PascalGPU、NVMTLDriver、NVK shader 翻译、固件布局，到 `NMIntelFB`/`PG106Accel`，以及一篇写了一百多个版本的 README——绝大部分硬骨头都是他及其 issue 贡献者啃下来的。
+
 - 项目：<https://github.com/meqinxi-hub/mx350-macos-driver>
-- 作者：**meqinxi-hub** 及 issue 里的贡献者（如 `@lhrMac`、`@chenkernel` 等）
+- 作者：**meqinxi-hub** 及 issue 里的贡献者（如 `@lhrMac`，见 issue #6 的 ZCULL 修复）
 - 许可：GPL-3.0-only（见 `LICENSE`、上游 `THIRD_PARTY_LICENSES.md`）
 - 本仓库用到的版本：`v7.1`、`v7.1.3-test-bar2-zcull`（PascalGPU 0.46.3 / NMIntelFB 0.2.8）、`v7.1.4-test-pg106accel033`（PG106Accel 0.3.3）、`v7.0` 的 NVMTLDriver / NVK / shader translator / air-runtime、`v7.1` 的 tools/config。
-- 本仓库的 NMIntelFB / PG106Accel 修改是它的衍生作品。原作者的 `README.md`、`THIRD_PARTY_LICENSES.md` 中的版权与第三方声明原样保留在 `THIRD_PARTY_LICENSES.md`。
+- 本仓库的 NMIntelFB / PG106Accel 修改只是它的衍生作品。原作者的 `README.md`、`THIRD_PARTY_LICENSES.md` 中的版权与第三方声明原样保留在 `THIRD_PARTY_LICENSES.md`。
 
-### nullmoth / nvidia-macos-driver
+# <strong>NullMoth</strong> — <a href="https://github.com/nullmoth/nvidia-macos-driver">nvidia-macos-driver</a> 的作者与贡献者
+
+**NullMoth Systems 和 `nvidia-macos-driver` 的贡献者**做了 `NVMTLDriver`、`libnvmtl_translate`、`libvulkan_nouveau` 的基础实现，也是 `NMIntelFB`、`PG106Accel` 与 `NVMTL` 的源头。我们最后的锁屏修复，也是直接用了他们 issue 里写出的公式。
+
 - 项目：<https://github.com/nullmoth/nvidia-macos-driver>
-- 作者：**NullMoth Systems** 与贡献者
-- 许可：GPL-3.0-only
+- 作者：**NullMoth Systems 与贡献者**（GPL-3.0-only）
 - 贡献：`NVMTLDriver`、`libnvmtl_translate`、`libvulkan_nouveau` 的上游来源；`NMIntelFB`、`PG106Accel` 与 `NVMTL` 的基础实现；issue **#413**（登录窗 gamma-scale，本仓库的 gamma 系列补丁依据）、**#199**（`imageWidth/imageHeight` → 30.5″ 问题的来源）、**#405**（MPS Lanczos / imageblock）、**#392**（Tahoe 登录窗/锁屏使用 `l10r`，并给了 `nv_iop_l10r_to_x8r8g8b8` 正确公式）。
-- 本次 l10r 修复直接使用了它的公式 `0xff000000 | ((v>>6)&0xff0000) | ((v>>4)&0xff00) | ((v>>2)&0xff)`，特此明确致谢。
+- 本次 l10r 修复直接使用了它的公式 `0xff000000 | ((v>>6)&0xff0000) | ((v>>4)&0xff00) | ((v>>2)&0xff)`。它不是一个“可 quoted 的细节”，而是最后让锁屏颜色恢复正常的答案——**这行公式归 NullMoth 的 issue 作者，不归我们**。
 
-### 上游 README 列出的其他源头
-- **nvsaim/mothbridge-630** — <https://github.com/nvsaim/mothbridge-630>
-- **kitsuneislife/nmx-intel** — <https://github.com/kitsuneislife/nmx-intel>
-- **PascalPost** — 原作者 Stefano Mastrodonato；`PascalGPU.cpp` 的初始基础。
+## <strong>更早的源头，也同样重要</strong>
+
+- **<a href="https://github.com/nvsaim/mothbridge-630">nvsaim/mothbridge-630</a>** — 上游 MX350 驱动最初的桥接基础，谢谢 **nvsaim**。
+- **<a href="https://github.com/kitsuneislife/nmx-intel">kitsuneislife/nmx-intel</a>** — 早期 Intel/Gen9 显示侧工作的来源，谢谢 **kitsuneislife**。
+- **Stefano Mastrodonato — PascalPost** — `PascalGPU.cpp` 的初始基础（MIT）。是 Stefano 先证明 Pascal 模拟/驱动这条路可走。上游的许可证记录保留了原作署名。
 
 ### 更底层的开源组件（均随上游保留许可）
 - **Mesa 3D**（NVK / NAK / nvkmd，MIT）：<https://gitlab.freedesktop.org/mesa/mesa>
@@ -37,6 +44,8 @@
 - **Apple IOKit 头文件 / IOAcceleratorFamily2**（`IOAccelDisplayPipe`、`IOAccelDisplayPipeTransaction2`）：仅作为内核接口参考。
 
 ## 3. OpenCore 与 kext 生态
+
+**Acidanthera、OpenIntelWireless、VoodooI2C 和下面每一个项目的维护者与贡献者**——是你们把 OpenCore、Lilu、VirtualSMC、WhateverGreen、VoodooI2C 等打磨成了我们在本机可以依靠的地基。**谢谢你们。**
 
 | 项目 | 链接 | 用途 |
 |---|---|---|

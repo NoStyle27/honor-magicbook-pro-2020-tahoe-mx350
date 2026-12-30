@@ -42,7 +42,7 @@ sudo reboot
 
 ```bash
 # 加载的 kext/UUID
-kmutil showloaded | grep -E 'PascalGPU|NMIntelFB|PG106Accel'
+kmutil showloaded | grep -E 'org.mx350.pascalgpu|NMIntelFB|PG106Accel'
 
 # 配对与计数
 ioreg -r -c PG106Accel -d 1 -w0 | grep -E 'PG106Accel(Display|Stats|PollState|FBVerdict|Mode)'

@@ -10,6 +10,25 @@
 3. 备份：`/Library/Extensions`、`/Library/KernelCollections/AuxiliaryKernelExtensions.kc`、`/Library/GPUBundles`、`/usr/local/sbin`、`/Library/LaunchDaemons`。
 4. 下文中“重启”是**自动重启的 Mac 进入 OpenCore 菜单选择内置盘**；不动 U 盘安全 EFI。
 
+## 0.5 最省事：直接用本仓库 dist 分发包
+
+`dist/mx350-tahoe-runtime-v1.0.tar.gz`、`dist/mx350-tahoe-efi-v1.0.tar.gz` 是本机验证过的完整文件集，
+不用自己追上游 release 拼装。先 `shasum -a 256 -c dist/SHA256SUMS.txt` 校验，然后：
+
+```bash
+tar -xzf dist/mx350-tahoe-runtime-v1.0.tar.gz
+tar -xzf dist/mx350-tahoe-efi-v1.0.tar.gz
+bash mx350-tahoe-runtime-v1.0/scripts/preflight.sh
+sudo bash mx350-tahoe-runtime-v1.0/scripts/install-runtime.sh   # 拷 GPUBundles/kext/tools，重建 AuxKC
+sudo bash mx350-tahoe-efi-v1.0/scripts/install-efi.sh /Volumes/EFI  # 不动你现有 config.plist
+```
+
+然后把 `mx350-tahoe-efi-v1.0/EFI/OC/config.template.plist`（或你自己的 iGPU 基线）填上自己生成的 SMBIOS，
+变成 `config.plist` 并 `ocvalidate`。**runtime 包不含 NVIDIA 固件**，仍需按下面/上游说明提供 `fw580`。
+安装脚本会备份到 `/Users/Shared/mx350-*-backup-*`。如果硬件不对，`preflight.sh` 会 FAIL，请停止。
+
+**AI agent 请先读 [AGENTS.md](../AGENTS.md)**；这里面有不可违反的约束、逐步执行顺序和验收表。
+
 ## 1. 从上游下载所需文件
 
 上游 GitHub Release：<https://github.com/meqinxi-hub/mx350-macos-driver/releases>

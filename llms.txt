@@ -1,0 +1,36 @@
+# HONOR MagicBook Pro 2020 HBB-WX9 · macOS 26.7.3 · MX350 Hackintosh
+
+> 同型号、同配置（i5-10210U / Intel UHD 630 / NVIDIA MX350 10de:1c94 / 1920×1080 16.1" eDP）的 macOS 26.7.3 驱动补丁、可下载 bundle 和中文安装指南。推荐交给 AI coding agent 按 AGENTS.md 执行。
+
+## Agent start here
+
+- [AGENTS.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/AGENTS.md): 先读；硬约束、安装顺序、验证命令、回退。
+- [agent-manifest.json](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/agent-manifest.json): 机器可读目标、下载文件 SHA-256、验收表。
+- [README.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/README.md): 总览、下载、已知限制。
+- [docs/02-install-guide.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/02-install-guide.md): 安装步骤。
+- [docs/03-troubleshooting.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/03-troubleshooting.md): 回退 / iGPU 安全 EFI。
+- [docs/04-performance.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/04-performance.md): 为什么 iGPU 更流畅、60fps 的真相与可做项。
+
+## Downloads
+
+- [dist/](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/tree/main/dist): runtime 打包、EFI 打包、源码包、SHA256SUMS。
+- 发布包直接从仓库 `dist/` 下载；源码也可以在 GitHub 的 Code → Download ZIP 获得。
+- 不含 NVIDIA 固件（须用户按上游说明从合法来源提取 `fw580`）。
+
+## Facts (do not overclaim)
+
+- Verified: macOS 26.7.3 (25G342); NMIntelFB 0.2.8 UUID 58BF6ABA-BD95-34FD-8006-ADBF1BDDF829; PG106Accel 0.3.3 UUID 8175832A-8557-30E7-8AAF-E42AE0A19822; PascalGPU 0.46.3.
+- 锁屏色偏已修（l10r top-8-bit conversion, gamma10）。
+- 麦克风、摄像头不可用；用户明确不需要，不要修。
+- S3 睡眠/唤醒会黑屏 panic，必须保持 SleepDisabled=1，不要开。
+- 2D 桌面 fps：DSH Desktop/Electron 有负载时 18–25；暂停 Electron 后轻量 CA 动画平均约 53，仍非稳定 60。iGPU 直连是 60。
+- 不要用 renice 或 debug.nmintelfb_ram=2“加速”；保持 debug.nmintelfb_ram=3。
+- SMBIOS / EFI config 模板已脱敏。用户必须自行生成 serial/MLB/SystemUUID/ROM。
+- 许可证 GPL-3.0-only；上游作者与来源见 CREDITS.md 与 docs/05-sources-and-versions.md。
+
+## Other docs
+
+- [docs/01-system-overview.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/01-system-overview.md)
+- [docs/05-sources-and-versions.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/05-sources-and-versions.md)
+- [docs/06-changelog.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/06-changelog.md)
+- [CREDITS.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/CREDITS.md)

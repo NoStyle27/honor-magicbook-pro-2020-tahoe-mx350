@@ -1,0 +1,126 @@
+{
+  "schema": "mx350-agent-manifest/v1",
+  "repo": "https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350",
+  "recommended_for": "AI coding agents with human supervision; human users should follow docs/02",
+  "read_first": [
+    "AGENTS.md",
+    "README.md",
+    "docs/02-install-guide.md",
+    "docs/03-troubleshooting.md"
+  ],
+  "entrypoints": {
+    "agent_instructions": "AGENTS.md",
+    "docs_index": "llms.txt",
+    "human_readme": "README.md",
+    "preflight": "bash scripts/preflight.sh",
+    "verify": "bash scripts/verify-state.sh",
+    "fps": "python3 scripts/measure-fps.py"
+  },
+  "target": {
+    "laptop": "HONOR MagicBook Pro 2020 HBB-WX9",
+    "cpu": "Intel Core i5-10210U (4C8T)",
+    "dGPU": {
+      "name": "NVIDIA GeForce MX350",
+      "vendor_id": "0x10de",
+      "device_id": "0x1c94",
+      "vram_mb": 2048
+    },
+    "iGPU": "Intel UHD Graphics 630 (Gen9, display bridge, ig-platform-id 0x3e9b0009)",
+    "panel": {
+      "type": "eDP",
+      "size_in": 16.1,
+      "resolution": "1920x1080",
+      "mm": [
+        356,
+        200
+      ]
+    },
+    "macos": {
+      "version": "26.7.3",
+      "build": "25G342"
+    },
+    "boot": {
+      "opencore": "1.0.8",
+      "smbios": "MacBookPro16,1"
+    }
+  },
+  "downloads": [
+    {
+      "file": "dist/mx350-tahoe-runtime-v1.0.tar.gz",
+      "bytes": 69670866,
+      "sha256": "dd7cd74ae1531fec8f75cf50b621dc72e1d3fba42084c35f5b07d68705b27358",
+      "role": "runtime",
+      "contains": [
+        "Library/GPUBundles",
+        "Library/Extensions/NMIntelFB.kext",
+        "Library/Extensions/PG106Accel.kext",
+        "usr/local tooling",
+        "LaunchDaemons",
+        "scripts & docs"
+      ]
+    },
+    {
+      "file": "dist/mx350-tahoe-efi-v1.0.tar.gz",
+      "bytes": 77732757,
+      "sha256": "b6dc295bcf5981fbf6d11251b386322b8a9473b893f44518b9c724a67fa53393",
+      "role": "efi",
+      "contains": [
+        "EFI/OC ACPI,Drivers,Kexts,Resources,Tools,OpenCore.efi",
+        "sanitized config templates (no personal SMBIOS)"
+      ]
+    }
+  ],
+  "firmware": {
+    "included": false,
+    "path_expected": "/usr/local/share/pascalgpu/fw580",
+    "source": "NVIDIA 580.196.11 kernel-open / linux-firmware, user must obtain from the licensed source",
+    "note": "repository cannot ship NVIDIA proprietary firmware"
+  },
+  "search_first": [
+    "docs/04-performance.md section 7"
+  ],
+  "expected_state": {
+    "NMIntelFB": {
+      "version": "0.2.8",
+      "uuid": "58BF6ABA-BD95-34FD-8006-ADBF1BDDF829",
+      "binary_sha256": "c64bae649e3a827db7f2a653dd26731f11e106fce841c62c4ff221689849545f"
+    },
+    "PG106Accel": {
+      "version": "0.3.3",
+      "uuid": "8175832A-8557-30E7-8AAF-E42AE0A19822",
+      "binary_sha256": "bac49aa231918927cb71d9dadbc34ae86759714deed4358efce8cd57f9a2f9e4"
+    },
+    "PascalGPU": {
+      "version": "0.46.3-v7.1.3",
+      "uuid": "F38F3252-D7E0-37E5-ABAF-64A59330FDEB"
+    },
+    "PG106AccelDisplay": "Yes",
+    "debug.nmintelfb_ram": 3,
+    "SleepDisabled": 1,
+    "getUserBrightness_failed": 0,
+    "ps_nv_fault_count": 0
+  },
+  "known_limitations": [
+    "S3 sleep/wake black screen; do not enable sleep; SleepDisabled must stay 1",
+    "microphone and camera unavailable; user explicitly asked NOT to repair",
+    "2D desktop fps 18-25 with DSH/Electron load; light CA animation averages ~53 fps after pausing Electron; stable 60 not achieved",
+    "iGPU direct path is 60fps; MX350 offscreen path is slower for 2D composition",
+    "no NVIDIA hardware video encode/decode (0 engines)",
+    "do not use debug.nmintelfb_ram=2; keep 3"
+  ],
+  "safety": [
+    "same exact laptop and macOS 26.7.3 build only",
+    "require working iGPU-safe USB EFI (config.safe-igpu: -wegnoegpu, no PascalGPU, SSDT-Disable-DGPU enabled) before installing",
+    "back up /Library/Extensions, /Library/GPUBundles, AuxKC and EFI/OC first",
+    "never publish personal SMBIOS SystemSerialNumber/MLB/SystemUUID/ROM or config.plist",
+    "never add NVIDIA firmware or Apple binaries to the repository",
+    "README/CREDITS author attribution must be preserved"
+  ],
+  "validation_commands": {
+    "kexts": "kmutil showloaded | grep -E 'PascalGPU|NMIntelFB|PG106Accel'",
+    "display": "ioreg -r -c PG106Accel -d 1 -w0 | grep -E 'PG106AccelDisplay|PG106AccelStats'",
+    "gpu": "ioreg -r -c PascalGPU -d 1 -w0 | grep -E 'PS-(version|mclk-mhz|nv-fault-count|nv-hw-channels-active|pcie-link)'",
+    "state": "bash scripts/verify-state.sh",
+    "preflight": "bash scripts/preflight.sh"
+  }
+}
