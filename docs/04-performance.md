@@ -33,13 +33,14 @@
 | CPU 算力 / 调度 | **≈ 90–100%**（同一颗 i5-10210U，x86 指令相同；实测频率/限频正常，无降频） |
 | GPU 核心频率 | ≈ **98%**（1442.8 / 1468 MHz boost 上限） |
 | GPU 显存带宽 | **≤ 约 70%**（此方案 `PS-mclk-mhz=2502`，上游给的理论 40.03 GB/s；MX350 Windows 规格 GDDR5 约 56 GB/s） |
-| 2D 桌面合成 | **约 37–42%**（22–25 fps 对 60 Hz = 60 fps 满值的 37–42%；Windows 桌面能轻松 60 fps） |
-| **日常桌面综合体感** | **约 35–40%** |
+| 2D 桌面合成（DSH/Electron 有负载时） | **约 37–42%**（22–25 fps 对 60 Hz = 60 fps 满值的 37–42%；Windows/iGPU 桌面能轻松 60 fps） |
+| 2D 桌面合成（暂停 Electron 后轻量 CA 动画） | **约 88%**（平均 53 fps / 60；接近但不稳定 60）；全屏重画只有 13–27 fps |
+| **日常桌面综合体感** | **约 35–40%**（DSH 负载下）；暂停 Electron 接近 60，但不算稳定 |
 | 3D/Vulkan 游戏原始算力 | 未做跨平台同负载测试，**不给伪精确百分比**。硬件是同一颗 Pascal，但本机 NVK/Metal 翻译和 2 GB VRAM、软件显示路径都会限制它 |
 
 为什么说“CPU 接近 100%”：本机 `powermetrics` 读到 2.43 GHz（约 115% of 1.6 GHz base），`pmset -g therm` 的 `CPU_Speed_Limit=100`、`CPU_Scheduler_Limit=100`，没有 thermal throttling。macOS 的 XNU 调度和 Windows 调度实现不同，但没有观察到 CPU 侧的明显损失。
 
-为什么桌面只有约四成：**不是 GPU 没跑满**。16 通道 PFIFO 消除了软件 context switch（`PS-nv-switches=0`）；问题是 MX350 渲染出的画面要经过 `NVMTLDriver → libvulkan_nouveau → PascalGPU`，再由 `PG106Accel` 用 CPU 拷进 NMIntelFB 的 RAM 扫描缓冲，每帧在 `pgaWaitSurface` 上等 **28–31 ms**，再加 **3.3 ms** 的 CPU copy。60 Hz 的帧预算只有 16.7 ms，单这两项已经 32–35 ms。这是 architecture，不是能靠“换个调度器”或“拉频率”立刻解决的。
+为什么桌面只有约四成：**不是 GPU 没跑满**。16 通道 PFIFO 消除了软件 context switch（`PS-nv-switches=0`）；问题是 MX350 渲染出的画面要经过 `NVMTLDriver → libvulkan_nouveau → PascalGPU`，再由 `PG106Accel` 用 CPU 拷进 NMIntelFB 的 RAM 扫描缓冲，每帧在 `pgaWaitSurface` 上等 **25–39 ms（DSH 负载下；停掉 Electron 可到 12 ms）**，再加 **3.3 ms** 的 CPU copy。60 Hz 的帧预算只有 16.7 ms，负载下单这两项已经超过 30 ms。这是 architecture，不是能靠“换个调度器”或“拉频率”立刻解决的。
 
 ## 3. 调度方面现在是什么水平
 
@@ -83,3 +84,35 @@ ioreg -r -c PascalGPU -d 1 -w0 | grep -E 'PS-(mclk-mhz|vcore-uv|temp-c|nv-fault-
 - **轻载窗口动画可以接近 60**：把 AI 聊天窗口的 Electron 进程暂停后，wait 降到 12 ms，平均约 53 fps，瓶颈贴近 16.7 ms 的 60 Hz 预算。官方 v6.22 的测试（900×620）是约 58.75 fps，也是同一量级。**要尝试 60，需要关掉/最小化 DSH Desktop、Chrome 等大量占用 CPU/GPU 的 Electron 窗口，而不是改系统设置。**
 - 我们试过调高 WindowServer nice、调低 DSH nice，没有可测收益，已恢复所有优先级。`sysctl debug.nmintelfb_ram=2` 比 3 更差（15 vs 29 fps），已恢复 3。不要把这些当加速方案。
 - 想要真正全场景 60，需要上游继续减少合成等待/实现更直接的扫描输出（例如零拷贝/驱动内合成），不在本次可得范围。
+
+## 7. 为什么 iGPU 流畅，换了 MX350 反而掉帧？
+
+**不是错觉，也不是“独显性能更差”**。这是两条完全不同的显示路径：
+
+- **iGPU 模式**：Apple 的 Intel 图形驱动直接管理 UHD 630，WindowServer 的合成和显示扫描都走 Apple 验证过的直连路径（原生 Metal 加速）。帧在 16.7 ms 预算内完成，所以 60 Hz 桌面动画顺滑。
+- **MX350 模式**：MX350 拿不到内屏的扫描输出，只能做**离屏渲染（render offload）**。
+  1. WindowServer 用 NVMTL（Metal → Vulkan → NVK）在 MX350 上合成；
+  2. `PG106Accel` 在 `pgaWaitSurface` 等待 GPU 把当前 surface 的 mark 标完（实测 12–39 ms）；
+  3. 再用 CPU 把 1920×1080 的画面 **copy 3.4 ms** 到 `NMIntelFB` 的 RAM 扫描缓冲；
+  4. 最后由 Intel 的 display pipe 送去 eDP。
+  每帧都多了一次跨 GPU 同步和约 8.3 MB 的 memcpy，**不是硬件 zero-copy，也不是 MX350 直接驱动内屏**。
+
+所以“用独显”对 3D/计算是加强，对 2D 桌面合成反而是减速：原来 iGPU 的 60 Hz 直连，变成了“MX350 渲染 + 等 GPU 标记 + CPU 拷贝 + Intel 点亮”。MX350 核心再快也绕不过这条桥。
+
+### 日常桌面尽量接近 60 的实测结论
+
+- 2026-12-30 20:22，DSH Desktop 在后台运行时（`WindowServer` 39.8% CPU、`DSH Desktop Helper` 39.5% CPU）：**17.9 fps**，`ram_wait` 24.9 ms。
+- 把 DSH Desktop 的 Electron Helper 暂时 `SIGSTOP` 后：`ram_wait` 从 34–39 ms 降到 **12.0 ms**，480×320 CoreAnimation 动画 3 次采样为 **40 / 78.7 / 39.7 fps（平均约 53）**——接近、但**没有稳定 60**。
+- 全屏 1080p 每帧重画更重，只有 13–27 fps。
+- 降低到 960×540 试过：`ram_wait` 仍 34–37 ms，没有变快，反而出现 `dropped=21`，已切回 1920×1080。
+- 调高 WindowServer nice（-10）+ 降低 DSH nice（20）：无可测收益，已全部还原。
+- `debug.nmintelfb_ram=2`（双缓冲）比 3（三缓冲）更差（15 vs 29 fps），已恢复 3。
+
+**想尽量接近 60，现实可做的：**
+
+1. **关掉/退出 DSH Desktop、Chrome 等 Electron 窗口（至少最小化）**。本机最大的一块 CPU 是 DSH Desktop（一个 Helper 在空闲采样时仍约 40% CPU）。关闭它后 `ram_wait` 可到 12 ms，轻量动画约 53 fps；这是目前最有效的一件事。
+2. 不要跑全屏每帧重画（例如全屏动态壁纸、全屏动画、视频花屏修补）；
+3. 用当前静态 1080p 壁纸、减少透明/动画等（可试，但没有经过受控验证，不能保证 60）；
+4. 如果**日常最在意 60 顺滑**：可以一直用 U 盘/内置的 `config.safe-igpu.plist` 的 iGPU 模式（`-wegnoegpu` + `SSDT-Disable-DGPU=True`），iGPU 是原生直连，桌面动画 60 顺滑；需要 MX350 的 3D/Metal 时再切回 MX350 配置。MX350 目前适合“需要独显计算/3D”而不是“日常桌面 60”。
+
+**结论：MX350 的 2D 桌面在关闭 Electron 后台后可以接近 60（轻载均值约 53，`ram_wait` 12 ms），但现阶段不能稳定 60；iGPU 直连可以。若要全场景 60，需要上游做 zero-copy/驱动内合成，不在本仓库可修范围。** 麦克风与摄像头按要求不修，已在 README 和文档 01 标为不可用。

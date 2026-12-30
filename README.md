@@ -13,14 +13,15 @@
 - ✅ MX350 通过 `PascalGPU` + `NVMTLDriver`（Metal→Vulkan→NVK）参与系统合成，内屏由 Intel Gen9 显示引擎扫描输出
 - ✅ 1920×1080；有硬件光标、亮度控制、亮度键
 - ✅ 16.1″ 屏幕物理尺寸识别正确（356 × 200 mm）
-- ✅ 电池、Wi‑Fi、蓝牙、内建音频/麦克风、摄像头、触控板/键盘正常
+- ✅ 电池、Wi‑Fi、蓝牙、内建音频输出、触控板/键盘正常
 - ✅ 锁屏/登录窗颜色正常（`l10r` 10-bit → 8-bit 转换已修正）
 - ✅ 无声卡爆音、无 GPU fault、无掉帧计数
 
 **仍然存在的限制**（务必看 [docs/04-performance.md](docs/04-performance.md)）：
 
 - ⛔ **S3 睡眠/唤醒还没有修好**。当前必须保持 `SleepDisabled=1`，不要手动点“睡眠”或合盖睡眠。
-- ⚠️ 桌面合成约 **22–25 fps @ 1080p**（此前样本 10–15 fps），是 Metal-over-Vulkan 软件桥 + RAM 扫描输出的结构上限；原生 Windows 能轻松跑满 60 Hz。
+- ⛔ **内建麦克风、摄像头不可用**（设备能枚举、被系统识别，但实际采集不工作）。用户明确不需要此功能，所以没有修，也不要把它当“已验证正常”。
+- ⚠️ 桌面合成在 DSH Desktop/Electron 有负载时约 **18–25 fps @ 1080p**；暂停 Electron 后轻量窗口 CA 动画可到 **40–79 fps（平均约 53）**，`ram_wait` 约 12 ms，**但仍不能稳定 60**；全屏内容更低。独显的 2D 桌面反而比 iGPU 慢是结构性的（见 [docs/04 §7](docs/04-performance.md#7-为什么-igpu-流畅换了-mx350-反而掉帧)）。
 - ⚠️ MX350 的 NVDEC/NVENC 在硅片上被熔断（0 个物理引擎），视频解码由 CPU 完成。
 - ⚠️ 锁屏动态航拍壁纸会触发 NVMTL 的 MPS Lanczos/imageblock 翻译限制；需要把锁屏 `Idle` 壁纸换成静态 1080p 图（本仓库带脚本）。
 - ⚠️ 仅验证于 macOS 26.7.3 (25G342)。系统更新可能改变驱动 ABI，**不要盲目升级**。
@@ -113,7 +114,7 @@ scripts/
 
 ## 性能一句话
 
-**同硬件在 macOS 下，CPU 性能基本与 Windows 持平；GPU 的原始 Pascal 算力仍然存在，但显示路径（Metal-over-Vulkan 合成 + CPU 拷贝 + 约 28–31 ms/帧的等待）让 1080p 桌面合成只有 22–25 fps。按 60 Hz 满值折算，日常桌面体验大约是 Windows 原生驱动的 35–40%。** 详细数据、估算依据和“还能不能更快”见 [docs/04-performance.md](docs/04-performance.md)。
+**同硬件在 macOS 下，CPU 性能基本与 Windows 持平；GPU 原始 Pascal 算力仍然存在，但显示路径是 Metal-over-Vulkan 合成 + CPU 拷贝 + 每帧约 12–39 ms 的等待（视负载），所以 2D 桌面合成明显慢于 iGPU 直连。DSH Desktop / Electron 有负载时只有 18–25 fps；暂停 Electron 后轻量窗口动画约 40–79 fps（平均约 53，`ram_wait` 12 ms），**仍不能稳定 60**。iGPU 模式下是原生直连、60 顺滑。** 完整数据、为什么会这样、还能怎么接近 60，见 [docs/04-performance.md](docs/04-performance.md)。
 
 ---
 

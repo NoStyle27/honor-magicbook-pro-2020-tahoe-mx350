@@ -95,14 +95,15 @@ PciRoot(0x0)/Pci(0x2,0x0):
 - 亮度：AppleBacklightDisplay，亮度键、亮度滑杆；`brightness-probe/linear-brightness-probe=100`
 - EDID：`eDP: synthesized 128B EDID (356x200mm, Built-in eDP)`；屏幕尺寸 16.1″
 - 锁屏/登录窗颜色正常（`l10r` 转换修正后的结果）
-- 内建音频 + 内建麦克风；摄像头 `ov9734_azurewave_camera`
+- 内建音频输出可用。**内建麦克风、摄像头不可用**：设备能枚举、被系统识别，但实际采集不工作；用户不需要此功能，按指示没有修复
 - 电池电量/充电状态、触控板、键盘、Wi‑Fi（en1）、蓝牙
 - 内屏屏幕锁定时需要静态壁纸（见第 5 节）
 
 ### 仍未解决
 
 - **S3 睡眠/唤醒黑屏** → 当前 `disablesleep=1` 保护，不要睡眠。
-- **桌面合成 fps 仍远低于 Windows**（见 04）。
+- **桌面合成 fps 仍远低于 iGPU 的 60**（MX350 是离屏渲染 + CPU copy 扫描输出；见 04 第 6、7 节）。
+- **内建麦克风、摄像头不可用**（设备可枚举，但采集不可用；用户不需要，不修）。
 - **硬件视频编解码**：MX350 没有物理 NVDEC/NVENC 引擎（`PS-ptop` 确认为 0），只能 CPU 解码。
 - **Liquid Glass / 可变模糊 / Lanczos** 等 NVMTL 翻译限制仍在（不影响修正后的锁屏，但某些动态壁纸或 App 可能回退）。
 - **锁屏动态航拍壁纸**：必须换静态 1080p 图（脚本见下）。

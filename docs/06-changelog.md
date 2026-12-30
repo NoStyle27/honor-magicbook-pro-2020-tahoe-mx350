@@ -49,4 +49,4 @@
 
 - 用户确认：“成功了！”（锁屏颜色）。
 - 系统信息屏幕尺寸正确 16.1″（用户确认）。
-- 1080p 桌面 22–25 fps，无丢帧，无 GPU fault，GPU 温度 62℃。
+- 1080p 桌面 22–25 fps（DSH Desktop/Electron 有负载时；暂停 Electron 后轻量 CA 动画平均 ~53 fps），无丢帧，无 GPU fault，GPU 温度 62℃。
