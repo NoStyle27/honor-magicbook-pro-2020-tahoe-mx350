@@ -66,3 +66,20 @@ ioreg -r -c PascalGPU -d 1 -w0 | grep -E 'PS-(mclk-mhz|vcore-uv|temp-c|nv-fault-
 ```
 
 测量时需要屏幕有动态内容（正在拖动窗口/播放动画），否则 WindowServer 会按需合成，`flips` 很低，得不出有效 fps。**不要拿静止桌面的 flip 次数当性能。**
+
+## 6. 追加：能不能到 60 帧？（2026-12-30 18:32 实验）
+
+做了一个 CoreAnimation 小窗口动画（480×320，`CABasicAnimation` 重复，测试用，不在仓库）和一帧一画的 NSView 动画，读 `PG106AccelStats`：
+
+| 场景 | fps | ram_wait | 说明 |
+|---|---|---|---|
+| CA 480×320 动画 + DSH Desktop Electron 正常运行时 | 12–25 | 34–39 ms | 受后台 Electron 抢占/合成负载影响 |
+| 同上，但把 DSH Desktop 的所有 Helper 进程 `SIGSTOP` 暂停 | **40 / 78.7 / 39.7**（3×3s） | **12.0 ms** | 均值约 53 fps，接近但不稳定 60；`ram_copy` 3.4 ms |
+| NSView 480×320 60Hz timer 动画 + DSH 暂停 | 20–35 | 15.2 ms | timer 自身只有 ~50 Hz tick，不能作为上限 |
+| 全屏 1080p NSGradient 动画 + DSH 暂停 | 13–27 | 26–27 ms | 全屏每帧重画的 CPU 成本也很大 |
+
+**结论（对本版本）：**
+- **不能稳定 60 fps，更不是全场景 60**。GPU 没掉频、没 fault、没丢帧；瓶颈是每帧 `pgaWaitSurface` 等 12–30 ms + 3.4 ms copy，再叠加 Electron/全屏内容的 CPU 压力。
+- **轻载窗口动画可以接近 60**：把 AI 聊天窗口的 Electron 进程暂停后，wait 降到 12 ms，平均约 53 fps，瓶颈贴近 16.7 ms 的 60 Hz 预算。官方 v6.22 的测试（900×620）是约 58.75 fps，也是同一量级。**要尝试 60，需要关掉/最小化 DSH Desktop、Chrome 等大量占用 CPU/GPU 的 Electron 窗口，而不是改系统设置。**
+- 我们试过调高 WindowServer nice、调低 DSH nice，没有可测收益，已恢复所有优先级。`sysctl debug.nmintelfb_ram=2` 比 3 更差（15 vs 29 fps），已恢复 3。不要把这些当加速方案。
+- 想要真正全场景 60，需要上游继续减少合成等待/实现更直接的扫描输出（例如零拷贝/驱动内合成），不在本次可得范围。
