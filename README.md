@@ -8,7 +8,7 @@
 
 **GitHub Release v1.2（所有文件都在这一页）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>**
 
-> 🚀 **只想下载一个文件**：用 CI 合并的 [`mx350-tahoe-all-in-one-v1.2.tar.gz`](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/download/v1.2/mx350-tahoe-all-in-one-v1.2.tar.gz)（约 130 MB）。解压后同时得到 **runtime** 和 **完整 OpenCore EFI**，不用去别处找 kext、工具或 EFI。
+> 🚀 **只想下载一个文件**：用 CI 合并的 [`mx350-tahoe-all-in-one-v1.2.tar.gz`](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/download/v1.2/mx350-tahoe-all-in-one-v1.2.tar.gz)（约 133 MB）。解压后同时得到 **runtime** 和 **完整 OpenCore EFI**，不用去别处找 kext、工具或 EFI。
 >
 > ⚠️ 唯一不能打包的是 **NVIDIA 580.196.11 固件 `fw580`**（许可原因），需按 docs/02 从合法来源放入 `/usr/local/share/pascalgpu/fw580`；其余都在这一个 Release 里。
 

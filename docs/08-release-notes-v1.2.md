@@ -26,7 +26,7 @@
 - `mx350-tahoe-runtime-v1.2.tar.gz` — `/Library/GPUBundles`、已编译 NMIntelFB/PG106Accel、工具、LaunchDaemons、文档
 - `mx350-tahoe-efi-v1.2.tar.gz` — 同型号 EFI 与脱敏模板（方案 A / B / safe-igpu）；无个人 SMBIOS
 - `mx350-tahoe-source-v1.2.tar.gz` — 源码、补丁、prebuilt、说明
-- `mx350-tahoe-all-in-one-v1.2.tar.gz` — CI 合并的**一键包**：runtime + **完整 OpenCore EFI** + docs/config + `README-FIRST.md`（约 130 MB）
+- `mx350-tahoe-all-in-one-v1.2.tar.gz` — CI 合并的**一键包**：runtime + **完整 OpenCore EFI** + docs/config + `README-FIRST.md`（约 133 MB）
 - `SHA256SUMS.txt` / `SHA256SUMS-all-in-one.txt` — 校验
 
 **唯一不打包的是 NVIDIA `fw580` 固件（许可原因）；其余 kext、工具、完整 OpenCore 都在这一个 Release 里。**

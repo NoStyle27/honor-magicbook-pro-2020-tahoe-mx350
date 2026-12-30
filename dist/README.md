@@ -2,7 +2,7 @@
 
 这个目录里的文件就是**不用自己拼上游**的下载包。
 
-**推荐从 GitHub Release v1.2 下载（含 CI 合并的 `mx350-tahoe-all-in-one-v1.2.tar.gz` 单文件一键包，约 130 MB）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>**（内容与这里的 dist 文件相同）。
+**推荐从 GitHub Release v1.2 下载（含 CI 合并的 `mx350-tahoe-all-in-one-v1.2.tar.gz` 单文件一键包，约 133 MB）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>**（内容与这里的 dist 文件相同）。
 
 | 文件 | 大小 | 说明 |
 |---|---:|---|

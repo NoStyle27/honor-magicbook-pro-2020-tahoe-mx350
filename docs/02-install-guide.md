@@ -14,7 +14,7 @@
 
 ## 0.5 最省事：直接用本仓库 dist 分发包
 
-> 🚀 **只下载一个文件**：Release 里的 `mx350-tahoe-all-in-one-v1.2.tar.gz`（约 130 MB）由 CI 合并了 runtime + **完整 OpenCore EFI** + docs/config，解压后两个目录都在。除了 NVIDIA `fw580` 固件（许可原因必须自行准备），不需要再去别处找文件。
+> 🚀 **只下载一个文件**：Release 里的 `mx350-tahoe-all-in-one-v1.2.tar.gz`（约 133 MB）由 CI 合并了 runtime + **完整 OpenCore EFI** + docs/config，解压后两个目录都在。除了 NVIDIA `fw580` 固件（许可原因必须自行准备），不需要再去别处找文件。
 
 GitHub Release v1.2（<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>）的 Assets 与 `dist/` 里有 `mx350-tahoe-runtime-v1.2.tar.gz`、`mx350-tahoe-efi-v1.2.tar.gz`（**完整 OpenCore EFI，含 ACPI/Drivers/Kexts/Tools/OpenCore.efi**）、`mx350-tahoe-source-v1.2.tar.gz`、`SHA256SUMS.txt`。这些是本机验证过的完整文件集，
 不用自己追上游 release 拼装。**唯一不随包分发的是 NVIDIA `fw580` 固件（许可原因）**——请自己从合法来源准备；除此之外不再需要到别处找 kext、EFI 或工具。先 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` 校验，然后：

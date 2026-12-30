@@ -47,8 +47,8 @@
   "downloads": [
     {
       "file": "dist/mx350-tahoe-runtime-v1.2.tar.gz",
-      "bytes": 62922911,
-      "sha256": "b3685604a5ad9d8ced906430885c92db8be61d1fc0e5b89597d9887af5b0be1d",
+      "bytes": 62922857,
+      "sha256": "320653dedfb51dde1c6d3f18bb36bf7b07f8e41191002fe0495c17cfe89aa59b",
       "role": "runtime",
       "contains": [
         "Library/GPUBundles",
@@ -61,8 +61,8 @@
     },
     {
       "file": "dist/mx350-tahoe-efi-v1.2.tar.gz",
-      "bytes": 76408812,
-      "sha256": "bdb4f70c8e519d755a8470951626af4b71cee79b81bb15f477729d6969e9ae73",
+      "bytes": 76408939,
+      "sha256": "87f8f103f46d12f4ff3a8a1cbb1aded434142257c565a66b6011ddedb848e602",
       "role": "efi",
       "contains": [
         "EFI/OC ACPI,Drivers,Kexts,Resources,Tools,OpenCore.efi",
@@ -172,7 +172,7 @@
   "downloads_all_in_one": {
     "file": "mx350-tahoe-all-in-one-v1.2.tar.gz",
     "url": "https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/download/v1.2/mx350-tahoe-all-in-one-v1.2.tar.gz",
-    "bytes_approx": 130000000,
+    "bytes_approx": 139328891,
     "contains": [
       "mx350-tahoe-runtime-v1.2",
       "mx350-tahoe-efi-v1.2",
