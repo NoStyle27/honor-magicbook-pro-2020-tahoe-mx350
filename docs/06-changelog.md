@@ -63,3 +63,11 @@
 - 成功状态：`PG106AccelState="Metal offered, headless"`、`PG106AccelDisplay=No`、`flips=0`；2 个 Metal 设备，默认 Intel；WindowServer 日志 `denied by list: no device for WindowServer`；桌面顺滑、Liquid Glass 回来。
 - MX350 的 Metal 计算正确但慢于 iGPU（8.46 vs 22.31 ms；12.78 vs 46.44 ms）——详见 docs/04 §8 / docs/07。
 - 当前 EFI 使用 `config.igpu-primary.template.plist` 的脱敏来源；allowlist 为 `config/nvmtl-allow.igpu-primary.txt`。iGPU 安全回退 `config.safe-igpu.plist` 仍保留。
+
+
+## 2026-12-30 23:48 · 睡眠恢复
+
+- 用户确认改用方案 A（iGPU 原生显示）后 S3 睡眠/合盖睡眠正常。
+- 已 `sudo pmset -a disablesleep 0 sleep 0 displaysleep 0`（保持原来不合盖不自动休眠），移除 `/Library/LaunchDaemons/com.mx350.sleepguard.plist` 并 bootout/disable；`SleepDisabled=0`。
+- 仓库/包已同步：`com.mx350.sleepguard.plist` 移到 `config/optional-solution-b/`（仅历史方案 B）；runtime 不再安装 sleepguard；README/AGENTS/llms/docs/verify 的睡眠描述改为“方案 A 正常，B 历史问题”。
+- 备份的 sleepguard plist 在 `/Users/Shared/mx350-sleepguard-backup-20261230.plist`。

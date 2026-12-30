@@ -12,7 +12,7 @@
 和 docs/02-install-guide.md。机器是 HONOR MagicBook Pro 2020 HBB-WX9，
 i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 请先运行 scripts/preflight.sh，确认有 iGPU 安全 U 盘 EFI 后，按仓库脚本帮我安装。
-不要修麦克风/摄像头，不要启用睡眠，不要拿我的 SMBIOS 上传。
+不要修麦克风/摄像头，方案 A 不要装 sleepguard，不要拿我的 SMBIOS 上传。
 ```
 
 ## 你必须先确认的硬条件（全部满足才继续）
@@ -53,15 +53,15 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
    - `kmutil showloaded | grep -E 'AppleIntelCFLGraphicsFramebuffer|PG106Accel'` 应都在
    - 方案 A：`PG106AccelState = "Metal offered, headless"`、`PG106AccelDisplay = No`、`flips = 0`；
      方案 B：`PG106AccelDisplay = Yes`、flips 增长
-   - `sysctl -n debug.nmintelfb_ram` 应为 `3`；`pmset -g | grep SleepDisabled` 应为 `1`
+   - `sysctl -n debug.nmintelfb_ram` 应为 `3`；方案 A 的 `pmset -g | grep SleepDisabled` 应为 `0`（睡眠正常；只有方案 B 才为 1）
 6. 若任何一步失败：按 docs/03 用 U 盘 iGPU EFI 启动 → 恢复备份 → 从 iGPU 进入并汇报现场。
-   **不要**反复试错重启，不要启用睡眠。
+   **不要**反复试错重启；方案 A 睡眠已正常，只有方案 B 才需要防睡眠。
 
 ## 不要做（hard rules）
 
 - **不要**修麦克风、摄像头（已确认不可用，用户明确不需要）。README/docs 已如实标注，不要把它改回“正常”。
-- **不要**打开 S3 睡眠/合盖睡眠，不要关掉 `sleepguard`，不要让 `SleepDisabled` 变回 0。当前会黑屏/panic。
-- **不要**把 `SleepDisabled`、SIP (csr-active-config=0x0A43)、SMBIOS 序列号、个人 `config.plist` 上传到仓库/issue。
+- **方案 A 睡眠已正常：保持 `SleepDisabled=0`，不要安装/加载 `com.mx350.sleepguard`。** 方案 B 历史上有 S3 唤醒黑屏/panic，才用 `config/optional-solution-b/com.mx350.sleepguard.plist` 并保持 `SleepDisabled=1`。
+- **不要**把 SIP (csr-active-config=0x0A43)、SMBIOS 序列号、个人 `config.plist` 上传到仓库/issue。
 - **不要**把 NVIDIA 固件、Apple 系统二进制或未知来源的 EFI 加进仓库。
 - **不要把方案 B 的“能到 60 fps”当保证**：实测 18–25 fps（有 DSH/Electron 负载）；方案 A 是 iGPU 原生桌面，保持 60。`docs/04-performance.md` 是口径。
 - **不要**用 `renice`/nice 或 `debug.nmintelfb_ram=2` 当加速：已试过无益，保持 `debug.nmintelfb_ram=3`。
@@ -81,7 +81,7 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 | `debug.nmintelfb_ram` | 3 |
 | EDID/尺寸 | 16.1″ (356×200 mm)；eDP 128B EDID |
 | brightness-probe | 100；`GetUserBrightness` 无 fail |
-| 睡眠 | `SleepDisabled=1` (未解决，别修) |
+| 睡眠 | 方案 A：`SleepDisabled=0`、睡眠正常（不要 sleepguard）；方案 B：`SleepDisabled=1` + sleepguard |
 | 麦克风/摄像头 | **不可用**（用户不要求修） |
 
 ## 入口文件

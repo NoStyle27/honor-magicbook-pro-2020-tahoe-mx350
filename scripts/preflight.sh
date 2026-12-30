@@ -48,7 +48,7 @@ else
 fi
 ioreg -r -c PG106Accel -d 1 -w0 2>/dev/null | grep -E 'PG106AccelDisplay|PG106AccelStats' | cut -c1-200 || true
 printf '  NOTE  debug.nmintelfb_ram=%s (正常为 3)\n' "$(sysctl -n debug.nmintelfb_ram 2>/dev/null || echo '-')"
-printf '  NOTE  SleepDisabled=%s (必须 1)\n' "$(pmset -g 2>/dev/null | awk '/SleepDisabled/{print $2}' | head -1)"
+printf '  NOTE  SleepDisabled=%s (方案 A 正常应为 0；历史方案 B 为 1)\n' "$(pmset -g 2>/dev/null | awk '/SleepDisabled/{print $2}' | head -1)"
 
 printf '== Summary ==\n'
 if [ "$fail" -eq 0 ]; then echo "PASS (warnings=$warn): 可按 docs/02-install-guide.md 与 AGENTS.md 继续；先备份。"; exit 0; else echo "FAIL=$fail warnings=$warn：不要继续；硬件/版本不匹配时应停止。"; exit 1; fi

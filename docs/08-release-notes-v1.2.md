@@ -29,4 +29,4 @@ v1.2 更新了 2026-12-30 晚间的重大结论：**当前推荐方案 A：iGPU 
 
 **唯一不打包的是 NVIDIA `fw580` 固件（许可原因）；其余 kext、工具、完整 OpenCore 都在这一个 Release 里。**
 
-**不含 NVIDIA 固件**；**不含个人 SMBIOS**。先读仓库的 `AGENTS.md`、`docs/07-two-solutions.md`。麦克风/摄像头仍不可用（用户不要求修），S3 睡眠仍须禁用（`SleepDisabled=1`）。
+**不含 NVIDIA 固件**；**不含个人 SMBIOS**。先读仓库的 `AGENTS.md`、`docs/07-two-solutions.md`。麦克风/摄像头仍不可用（用户不要求修）。方案 A 的睡眠/合盖睡眠已恢复正常（`SleepDisabled=0`，sleepguard 已不安装）；历史方案 B 才需要 `SleepDisabled=1`。

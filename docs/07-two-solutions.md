@@ -13,9 +13,10 @@
 | 桌面帧率/体感 | 与 iGPU 基线一致：顺滑 60Hz，Liquid Glass 正常 | 18–25 fps（Electron 有负载时），玻璃/动画不顺 |
 | 是否自动用 MX350 | 否。`MTLCreateSystemDefaultDevice()` = Intel；需用 `MTLCopyAllDevices()` 选它 | 是，WindowServer 默认就是它 |
 | 稳定性 | 23:12 起运行 20 分钟无 WindowServer 崩溃，正常登录 | 出现过 `pipeline: Vulkan is not up...` 崩溃循环；还有 `waiting for PG106FB` 启动竞态 |
+| 睡眠/合盖 | ✅ 已恢复：`SleepDisabled=0`，不装 sleepguard | ⛔ 历史问题：S3 唤醒黑屏/panic，需 `SleepDisabled=1` + sleepguard |
 | 如何开启 | `config/config.igpu-primary.template.plist` + `config/nvmtl-allow.igpu-primary.txt` | `config/config.template.plist` + `config/nvmtl-allow.txt` |
 
-**结论：在“不破坏 iGPU 的 60fps 桌面与稳定性”的前提下，方案 A 是目前最优可用解。** 它不是“把独显压到 100%”——我们无法让 WindowServer 安全使用 NVMTL，而且实测简单 Metal 计算 MX350 比 iGPU 还慢（见下）。
+**结论：在“不破坏 iGPU 的 60fps 桌面与稳定性”的前提下，方案 A 是目前最优可用解。** 睡眠也已恢复正常（`SleepDisabled=0`，无需 `com.mx350.sleepguard`）。 它不是“把独显压到 100%”——我们无法让 WindowServer 安全使用 NVMTL，而且实测简单 Metal 计算 MX350 比 iGPU 还慢（见下）。
 
 ## 方案 A：iGPU 主显示 + MX350 headless 加速
 

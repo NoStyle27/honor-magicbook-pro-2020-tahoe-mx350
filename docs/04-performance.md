@@ -55,7 +55,7 @@
 2. **动态 governor**：目标是空闲降到 405 MHz、负载时提到 1468 MHz。上限收益 ~1.7% 频率，但能明显改善待机和发热；因为历史上 `op=4` 失败、且涉及电压曲线，本仓库不默认启用。可以另开 issue/实验。
 3. **UI 效果取舍**（可选）：减少透明/动画、用静态壁纸、少开 Electron 窗口。前者需要重启或重新登录后见效；本机短测 4 秒内没变化，因此没有擅自留在用户配置里。
 4. **内存/显存**：目前 16 GB 内存、swap 0；`PS-nv-vram-used-mb` 约 1.0–1.1 GB / 2 GB。关闭用不到的 GPU App（尤其是多个 Electron/浏览器进程）能给 WindowServer 留更多带宽和时间。实测关闭 OpenCode/System Settings 后 `IOAccelPascalBridge` client 从 16 降到 14，但没做受控 fps 提升实验。
-5. **睡眠/唤醒**：不是性能，是可用性的大洞；仍待移植更完整的 Intel display S3 恢复。
+5. **睡眠/唤醒**：历史方案 B 的可用性大洞；改用方案 A（iGPU 原生显示）后睡眠已正常，见 docs/07。
 6. **别做的事**：换回 iGPU（会失去 MX350）、乱写 `PgaXr10Lut`、开 `-ppostacr`、改 `nvmtl-allow.txt` 把 Chrome/微信放回（2 GB VRAM 会被挤爆）。
 
 ## 5. 怎么复测

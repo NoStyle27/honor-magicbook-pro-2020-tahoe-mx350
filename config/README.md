@@ -15,6 +15,7 @@
 | `config.template.plist` | 方案 B OpenCore 配置模板（已脱敏；iGPU 有 `class-code 00800500`） |
 | `nvmtl-allow.txt` | 方案 B 的 allowlist（WindowServer 允许用 NVMTL） |
 | `boot-args.mx350-primary.txt` | 方案 B boots-args（含 `pga_panel=1 pga_stage=3`） |
+| `optional-solution-b/com.mx350.sleepguard.plist` | **仅方案 B** 的历史防睡眠守护（`disablesleep=1`）。方案 A 睡眠已正常，**不要安装** |
 
 ## 共用 / 回退
 
@@ -22,9 +23,9 @@
 |---|---|
 | `config.safe-igpu.template.plist` | iGPU 安全回退模板：`-wegnoegpu -nmintelfboff`、`SSDT-Disable-DGPU=True`、不加载 PascalGPU |
 | `nvrm610.conf` | `/Library/GPUBundles/nvrm610.conf` 的值（两方案共用） |
-| `launchdaemons/com.mx350.sleepguard.plist` | 防睡眠守护（每 300s `pmset -a disablesleep 1`） |
-| `launchdaemons/com.mx350.lockwallpaper-guard.plist` | 把 4K 锁屏快照降回 1080p 的守护 |
+| `launchdaemons/com.mx350.lockwallpaper-guard.plist` | 把 4K 锁屏快照降回 1080p 的守护（两个方案可保留） |
 | `usr_local_sbin/mx350-lockwallpaper-guard.sh` | 上项守护的脚本 |
 
 > ⚠️ 模板不是即插即用：`PlatformInfo → Generic` 的 `SystemSerialNumber / MLB / SystemUUID / ROM` 必须用 GenSMBIOS 重新生成，`SystemProductName = MacBookPro16,1`，再 `ocvalidate`。
 > ⚠️ 不要把 A、B 的配置混用。A 的 `class-code` 必须删掉、WindowServer 必须被 allowlist deny，否则会出现“卡+玻璃消失”或登录崩溃循环。详见 [../docs/07-two-solutions.md](../docs/07-two-solutions.md)。
+> ⚠️ 睡眠：方案 A 已恢复正常（`SleepDisabled=0`），**不要安装/启用 sleepguard**；`com.mx350.sleepguard` 只属于历史方案 B。

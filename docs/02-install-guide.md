@@ -1,6 +1,6 @@
 # 02 · 安装指南（同型号）
 
-> **先选方案**：当前推荐 **方案 A（iGPU 主 + MX350 headless）**，见 [07-two-solutions.md](07-two-solutions.md)。本页主要描述历史 **方案 B（MX350 接管内屏）** 的安装；runtime/固件步骤两者相同，但方案 A 的 config / allowlist / boot-args 不同（见 docs/07）。
+> **先选方案**：当前推荐 **方案 A（iGPU 主 + MX350 headless）**，见 [07-two-solutions.md](07-two-solutions.md)。本页主要描述历史 **方案 B（MX350 接管内屏）** 的安装；runtime/固件步骤两者相同，但方案 A 的 config / allowlist / boot-args 不同（见 docs/07）。**方案 A 睡眠正常，不要安装 sleepguard。**
 
 > 仅针对 **HONOR MagicBook Pro 2020 HBB-WX9 / i5-10210U / MX350 10de:1c94 / 1920×1080 16.1″**。
 > 请先通读全文，准备好 U 盘 iGPU 安全 EFI 和完整备份，再动手。
@@ -152,18 +152,20 @@ sudo mv -f /Library/KernelCollections/AuxiliaryKernelExtensions.kc.new \
 - 用本仓库 `config/nvrm610.conf` 和 `config/nvmtl-allow.txt` 覆盖，确保 `NVMTL_FETCH_COPY=0`、无 NVIDIA 硬件解码尝试等。
 - 这些组件只从上游 v7.0 发布包取，不要从旧 v6.23 混搭。
 
-## 6. 安装两个守护（强烈建议）
+## 6. 安装守护（方案 A 只需 lockwallpaper-guard；sleepguard 仅方案 B）
 
 ```bash
 sudo cp config/usr_local_sbin/mx350-lockwallpaper-guard.sh /usr/local/sbin/
 sudo chmod 755 /usr/local/sbin/mx350-lockwallpaper-guard.sh
 sudo cp config/launchdaemons/*.plist /Library/LaunchDaemons/
 sudo chown root:wheel /Library/LaunchDaemons/com.mx350.*.plist
-sudo launchctl bootstrap system /Library/LaunchDaemons/com.mx350.sleepguard.plist
+# 仅方案 B 才需要 sleepguard：
+# sudo cp config/optional-solution-b/com.mx350.sleepguard.plist /Library/LaunchDaemons/
+# sudo launchctl bootstrap system /Library/LaunchDaemons/com.mx350.sleepguard.plist
 sudo launchctl bootstrap system /Library/LaunchDaemons/com.mx350.lockwallpaper-guard.plist
 ```
 
-- `sleepguard`：每 300s 执行 `pmset -a disablesleep 1`，保证重启后 `SleepDisabled=1`。
+- `sleepguard`（**仅历史方案 B**）：每 300s 执行 `pmset -a disablesleep 1`，保证重启后 `SleepDisabled=1`。方案 A 的 iGPU 原生路线睡眠已正常，不要装它，保持不变 `SleepDisabled=0`。
 - `lockwallpaper-guard`：如 `/var/db/Wallpapers/*/Wallpaper.png` 又被写成 4K，把它缩回 1920×1080。
 - 还要把 wallpaper Store 的 **Idle**（锁屏）从 Aerial 改成静态：手动可在“系统设置 → 墙纸”选静态图，并在“屏幕保护程序”里选静态/不使用；或参考本机做法（把 `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` 中所有 `Idle.Content` 用 `com.apple.wallpaper.choice.image` 的内容替换，先备份）。
   - **只改 `Desktop` 不够**：锁屏用的是 `Idle`。

@@ -14,7 +14,7 @@
 
 ## Downloads
 
-- [GitHub Release v1.2 assets](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2): runtime / EFI / source / SHA256SUMS，四个文件。
+- [GitHub Release v1.2 assets](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2): runtime / 完整 OpenCore EFI / source / SHA256SUMS + 单文件 all-in-one（CI 生成）。
 
 - [dist/](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/tree/main/dist): runtime 打包、EFI 打包、源码包、SHA256SUMS。
 - 发布包直接从仓库 `dist/` 下载；源码也可以在 GitHub 的 Code → Download ZIP 获得。
@@ -28,8 +28,8 @@
 - Verified: macOS 26.7.3 (25G342); NMIntelFB 0.2.8 UUID 58BF6ABA-BD95-34FD-8006-ADBF1BDDF829; PG106Accel 0.3.3 UUID 8175832A-8557-30E7-8AAF-E42AE0A19822; PascalGPU 0.46.3.
 - 锁屏色偏已修（l10r top-8-bit conversion, gamma10）。
 - 麦克风、摄像头不可用；用户明确不需要，不要修。
-- S3 睡眠/唤醒会黑屏 panic，必须保持 SleepDisabled=1，不要开。
-- 2D 桌面 fps：DSH Desktop/Electron 有负载时 18–25；暂停 Electron 后轻量 CA 动画平均约 53，仍非稳定 60。iGPU 直连是 60。
+- 方案 A：睡眠/合盖睡眠正常（`SleepDisabled=0`，不要安装 sleepguard）。方案 B 历史上有 S3 唤醒黑屏/panic（`SleepDisabled=1` + sleepguard）。
+- 方案 B 的 2D 桌面 fps：DSH Desktop/Electron 有负载时 18–25；暂停 Electron 后轻量 CA 动画平均约 53。方案 A 是 iGPU 原生 60 桌面。
 - 不要用 renice 或 debug.nmintelfb_ram=2“加速”；保持 debug.nmintelfb_ram=3。
 - SMBIOS / EFI config 模板已脱敏。用户必须自行生成 serial/MLB/SystemUUID/ROM。
 - 许可证 GPL-3.0-only；上游作者与来源见 CREDITS.md 与 docs/05-sources-and-versions.md。

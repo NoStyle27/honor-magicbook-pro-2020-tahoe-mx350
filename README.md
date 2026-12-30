@@ -14,7 +14,7 @@
 
 | 下载 | 大小 | 内容 |
 |---|---:|---|
-| [mx350-tahoe-runtime-v1.2.tar.gz](dist/mx350-tahoe-runtime-v1.2.tar.gz) | 66 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、6 个 LaunchDaemon、文档与安装脚本 |
+| [mx350-tahoe-runtime-v1.2.tar.gz](dist/mx350-tahoe-runtime-v1.2.tar.gz) | 66 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、5 个 LaunchDaemon、文档与安装脚本 |
 | [mx350-tahoe-efi-v1.2.tar.gz](dist/mx350-tahoe-efi-v1.2.tar.gz) | 74 MB | **完整 OpenCore EFI**：完整 `EFI/`（ACPI / Drivers / Kexts / Resources / Tools / OpenCore.efi）；只带脱敏 config 模板，不含个人 SMBIOS；这就是本机 EFI 的打包 |
 | [mx350-tahoe-source-v1.2.tar.gz](dist/mx350-tahoe-source-v1.2.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、中文文档的完整快照（`.git`/`dist` 除外） |
 | [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) | — | 下载后先 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` |
@@ -57,7 +57,7 @@
 - ✅ `MTLCopyAllDevices()`：Intel UHD 630（默认）+ MX350 (PascalGPU) (NVMTL over … NVK GP107)
 - ✅ 在 MX350 上跑通 4M/8M 元素 Metal 计算并校验结果（设备真的被调用）；同时发现其耗时是 iGPU 的 2.6–3.6 倍
 - ✅ 电池、Wi‑Fi、蓝牙、内建音频输出、触控板/键盘；锁屏/登录窗颜色正常（l10r 修复保留）
-- ⛔ S3 睡眠/唤醒仍未修：保持 `SleepDisabled=1`，不要手动睡眠或合盖
+- ✅ 睡眠/合盖睡眠已恢复正常（方案 A 的 iGPU 原生显示路线；`SleepDisabled=0`，防睡眠守护已移除）。方案 B 历史上有 S3 唤黑屏/panic，仅 B 需要 sleepguard。
 - ⛔ 内建麦克风、摄像头不可用（设备可枚举，采集不工作；用户明确不需要修）
 - ⛔ MX350 NVDEC/NVENC 在硅片上是 0 个物理引擎；硬件视频解码只能用 CPU
 - ⚠️ 目前没有普通应用在后台自动用 MX350；需要 app 显式选择（详见 [docs/07-two-solutions.md](docs/07-two-solutions.md)）
@@ -91,7 +91,7 @@ MX350 通过 `PascalGPU` + `NVMTLDriver`（Metal→Vulkan→NVK）参与系统�
 | PascalGPU | 0.46.3-v7.1.3 / UUID `F38F3252-…` |
 | NMIntelFB | 0.2.8 / UUID `58BF6ABA-…`（kext 在 AuxKC；方案 A 不接管 iGPU 显示） |
 | 已验证的 Metal 设备 | 2：Intel UHD 630（默认，lowPower）+ NVIDIA MX350（NVMTL over NVML…NVK GP107） |
-| 睡眠 | 保持 `SleepDisabled=1` |
+| 睡眠 | ✅ 方案 A 正常：`SleepDisabled=0`；不要安装 sleepguard（只属历史方案 B） |
 
 ---
 
@@ -121,7 +121,8 @@ config/
   boot-args.igpu-primary.txt  方案 A boot-args
   boot-args.mx350-primary.txt 方案 B boot-args
   nvrm610.conf / nvmtl-allow.txt
-  launchdaemons/              sleepguard、lockwallpaper-guard 两个 LaunchDaemon
+  launchdaemons/              lockwallpaper-guard 等 LaunchDaemon（方案 A 不装 sleepguard）
+  optional-solution-b/        历史方案 B 用的 sleepguard（A 不要安装）
   usr_local_sbin/mx350-lockwallpaper-guard.sh
 patches/
   NMIntelFB-0.2.8-magicbook-pro-2020.patch   （对上游 0.2.8 源码）
@@ -151,7 +152,7 @@ scripts/
 5. **PG106Accel 无 plane 事务委派**：不再吞掉 `getPlaneIOSurface(0,0)==nullptr` 的 display-pipe 事务，交给 IOAcceleratorFamily2 基类（保底路径）。
 6. **★ 锁屏色偏的最终修复：`l10r` 10-bit → 8-bit 转换**。Tahoe 只把登录窗/锁屏合成成 `l10r`（ARGB2101010）。上游 PG106Accel 的 `PgaXr10Lut` 用的是 `(i-384)>>1` 的扩展范围曲线（512→64，正确 128），把锁屏压得又暗又高对比。改为 NullMoth 的「每通道取 10 位的高 8 位」公式后锁屏颜色恢复。
 7. **锁屏壁纸**：Aerial 动态壁纸的 4K 截图走 MPS Lanczos，NVMTL 翻译 imageblock 非线性格子失败 → 色阶块/抽动。把 wallpaper Store 的 `Idle` 也换成静态 1080p 图并加 `lockwallpaper-guard`。
-8. **睡眠防护**：`pmset -a disablesleep 1` + LaunchDaemon（重启后也会重新设置）。
+8. **睡眠**：方案 B 曾因 NMIntelFB 的 S3 恢复不全而需要 `pmset disablesleep 1` + sleepguard；改用方案 A（iGPU 原生显示）后睡眠/合盖睡眠已恢复正常，**已移除 sleepguard、`SleepDisabled=0`**。仅历史方案 B 保留 optional 配置。
 
 ---
 
