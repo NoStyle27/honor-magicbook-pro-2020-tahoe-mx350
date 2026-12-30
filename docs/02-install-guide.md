@@ -1,6 +1,6 @@
 # 02 · 安装指南（同型号）
 
-> **先选方案**：当前推荐 **方案 A（iGPU 主 + MX350 headless）**，见 [07-two-solutions.md](07-two-solutions.md)。本页主要描述历史 **方案 B（MX350 接管内屏）** 的安装；runtime/固件步骤两者相同，但方案 A 的 config / allowlist / boot-args 不同（见 docs/07）。**方案 A 睡眠正常，不要安装 sleepguard。**
+> **先选方案**：当前推荐 **方案 A（iGPU 主 + MX350 headless）**，见 [07-two-solutions.md](07-two-solutions.md)。本页主要描述历史 **方案 B（MX350 接管内屏）** 的安装；runtime/固件步骤两者相同，但方案 A 的 config / allowlist / boot-args 不同（见 docs/07）。**方案 A 睡眠正常，但需 dGPU `IOName`/`name=#display` spoof 与 `com.mx350.dgpu-wake-reset`；不要安装 sleepguard。**
 
 > 仅针对 **HONOR MagicBook Pro 2020 HBB-WX9 / i5-10210U / MX350 10de:1c94 / 1920×1080 16.1″**。
 > 请先通读全文，准备好 U 盘 iGPU 安全 EFI 和完整备份，再动手。
@@ -14,7 +14,7 @@
 
 ## 0.5 最省事：直接用本仓库 dist 分发包
 
-> 🚀 **只下载一个文件**：Release 里的 `mx350-tahoe-all-in-one-v1.2.tar.gz`（约 133 MB）由 CI 合并了 runtime + **完整 OpenCore EFI** + docs/config，解压后两个目录都在。除了 NVIDIA `fw580` 固件（许可原因必须自行准备），不需要再去别处找文件。
+> 🚀 **只下载一个文件**：Release 里的 `mx350-tahoe-all-in-one-v1.2.tar.gz`（约 130 MB）由 CI 合并了 runtime + **完整 OpenCore EFI** + docs/config，解压后两个目录都在。除了 NVIDIA `fw580` 固件（许可原因必须自行准备），不需要再去别处找文件。
 
 GitHub Release v1.2（<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>）的 Assets 与 `dist/` 里有 `mx350-tahoe-runtime-v1.2.tar.gz`、`mx350-tahoe-efi-v1.2.tar.gz`（**完整 OpenCore EFI，含 ACPI/Drivers/Kexts/Tools/OpenCore.efi**）、`mx350-tahoe-source-v1.2.tar.gz`、`SHA256SUMS.txt`。这些是本机验证过的完整文件集，
 不用自己追上游 release 拼装。**唯一不随包分发的是 NVIDIA `fw580` 固件（许可原因）**——请自己从合法来源准备；除此之外不再需要到别处找 kext、EFI 或工具。先 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` 校验，然后：
@@ -165,7 +165,7 @@ sudo chown root:wheel /Library/LaunchDaemons/com.mx350.*.plist
 sudo launchctl bootstrap system /Library/LaunchDaemons/com.mx350.lockwallpaper-guard.plist
 ```
 
-- `sleepguard`（**仅历史方案 B**）：每 300s 执行 `pmset -a disablesleep 1`，保证重启后 `SleepDisabled=1`。方案 A 的 iGPU 原生路线睡眠已正常，不要装它，保持不变 `SleepDisabled=0`。
+- `sleepguard`（**仅历史方案 B**）：每 300s 执行 `pmset -a disablesleep 1`，保证重启后 `SleepDisabled=1`。方案 A 不要装它，保持不变 `SleepDisabled=0`；方案 A 在 runtime 中安装的是 `com.mx350.dgpu-wake-reset`，它只在唤醒后恢复 MX350，不禁用睡眠。
 - `lockwallpaper-guard`：如 `/var/db/Wallpapers/*/Wallpaper.png` 又被写成 4K，把它缩回 1920×1080。
 - 还要把 wallpaper Store 的 **Idle**（锁屏）从 Aerial 改成静态：手动可在“系统设置 → 墙纸”选静态图，并在“屏幕保护程序”里选静态/不使用；或参考本机做法（把 `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` 中所有 `Idle.Content` 用 `com.apple.wallpaper.choice.image` 的内容替换，先备份）。
   - **只改 `Desktop` 不够**：锁屏用的是 `Idle`。

@@ -33,7 +33,7 @@ sudo reboot
 | **锁屏偏色、发暗、过饱和，解锁后几秒恢复** | 不是 gamma：是 `l10r` 的 10→8 位转换。必须用 gamma10 的 PG106Accel（UUID `8175832A…`）。旧版 `PgaXr10Lut` 会把 512→64。见 06-changelog 的 gamma10。 |
 | 锁屏壁纸跳动/抽动 | `wallpaper Store` 的 `Idle.Content` 还是 Aerial 动态视频。按 02 的第 6 步改成静态图。 |
 | 屏幕尺寸显示 30.5″ | 上游 0.2.8 没填 `IODisplayModeInformation.imageWidth/imageHeight`；本地 gamma7 起填 356×200。确认加载了本地 NMIntelFB 且是 58BF6ABA。 |
-| 睡眠/合盖后黑屏 → WindowServer 崩溃 → panic | 这是**历史方案 B（MX350 接管内屏）**的问题；当前方案 A 睡眠已正常。若仍用 B：保持 `pmset -g \| grep SleepDisabled` = 1、`com.mx350.sleepguard` 已 bootstrap。 |
+| 睡眠/合盖后黑屏 → WindowServer 崩溃 → panic | 这是**历史方案 B（MX350 接管内屏）**的问题；当前方案 A 睡眠已正常（需 dGPU `IOName`/`name=#display` 和 `com.mx350.dgpu-wake-reset`）。若仍用 B：保持 `pmset -g \| grep SleepDisabled` = 1、`com.mx350.sleepguard` 已 bootstrap。 |
 | 外接 HDMI 乱/没声音 | 本指南只调通内屏；HDMI 不保证。不要用 `ifb_nohdmi=1`（会禁用 HDMI 输出）。 |
 | 开机很慢 / Wi‑Fi 或蓝牙一开始不连 | 偶发 Wi‑Fi 慢；等登录后重连或重启。不要反复重建 system extension。 |
 | 更新 macOS 后全部失效 | 系统更新会改变 kext ABI 和 AuxKC；需要重新按本文档构建/验证。请先备份。 |

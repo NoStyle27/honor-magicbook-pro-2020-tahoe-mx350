@@ -67,7 +67,34 @@
 
 ## 2026-12-30 23:48 · 睡眠恢复
 
-- 用户确认改用方案 A（iGPU 原生显示）后 S3 睡眠/合盖睡眠正常。
+- 用户确认改用方案 A（iGPU 原生显示）后 S3 睡眠/合盖睡眠正常。**（2026-12-31 更正：该归因不完整。只要 MX350 headless 加载，dGPU `IONDRVFramebuffer` 仍会阻止合盖睡眠；真正修复见本页最后一条。）**
 - 已 `sudo pmset -a disablesleep 0 sleep 0 displaysleep 0`（保持原来不合盖不自动休眠），移除 `/Library/LaunchDaemons/com.mx350.sleepguard.plist` 并 bootout/disable；`SleepDisabled=0`。
 - 仓库/包已同步：`com.mx350.sleepguard.plist` 移到 `config/optional-solution-b/`（仅历史方案 B）；runtime 不再安装 sleepguard；README/AGENTS/llms/docs/verify 的睡眠描述改为“方案 A 正常，B 历史问题”。
 - 备份的 sleepguard plist 在 `/Users/Shared/mx350-sleepguard-backup-20261230.plist`。
+
+
+## 2026-12-31 05:12–05:45 · 睡眠真正根因 + MX350 唤醒自动恢复
+
+- **纠正此前把“方案 A 睡眠正常”当成普遍结论**：只把显示改为 iGPU 原生并不够。MX350 的
+  `IONDRVFramebuffer` 仍会因 `IONameMatch = "display"` 挂到 dGPU，使
+  `AppleClamshellCausesSleep=No`；`PG106AccelState` 即使仍为 `Metal offered, headless`
+  也不代表可以合盖睡。
+- 失败尝试（均为再启动实测）：Block `com.apple.iokit.IONDRVSupport` 无效（`AppleBacklightExpert`
+  依赖它）；只设 dGPU `IOName="#display"` 无效（`name` 仍为 data `display`，`IONDRVFramebuffer=1`）；
+  只让 WindowServer 不使用 NVMTL 也无效。
+- **睡眠修复**：在 DeviceProperties 的
+  `PciRoot(0x0)/Pci(0x1c,0x4)/Pci(0x0,0x0)` 同时设置 `IOName="#display"`（string）和
+  `name="#display"`（data）。结果 `IONDRVFramebuffer=0`、`AppleClamshellCausesSleep=Yes`，
+  iGPU 与 `AppleBacklightExpert` 仍正常。`SleepDisabled=0`，不安装 sleepguard。
+- **独显仍可调用**：dGPU 的 `PascalGPU`/`PG106Accel` 按 PCI 设备 ID 加载不受影响。
+- **唤醒后恢复**：首次唤醒后 `PS-pmu580-ready=No`、`PS-nafll-lut-ready=No`，PG 仍显示
+  `Metal offered`，但 NVK `vkCreateDevice` 失败。`pascalgpuctl reset`（DGPU ACPI OFF/ON +
+  重新 POST）恢复；随后 `mx350-prepare-vulkan`、`pmu580ctl boot`、`nafll-init`、
+  `lock 1442812`。验证：`MTLCopyAllDevices()` = Intel + MX350 两个设备，MX350 Metal
+  compute 校验通过，`PS-pmu580-ready=Yes`、`PS-nafll-lut-ready=Yes`。
+- 新守护 `com.mx350.dgpu-wake-reset` 已安装：`IORegisterForSystemPower` 在唤醒后 8 秒检查；
+  PMU 未 ready 时自动 reset，PMU ready 时只补 NAFLL；源码在
+  `patches/source/mx350-dgpu-wake-reset/`，日志 `/var/log/mx350-dgpu-wake-reset.log`。
+  已通过真实 `pmset sleepnow` → 手动开盖唤醒验证自动 reset。不要把它误换成 sleepguard。
+- 仓库更新：方案 A 模板加入 dGPU spoof；runtime 增加 `com.mx350.dgpu-wake-reset`；README、
+  AGENTS、llms、docs/07 与校验脚本更新；v1.2 资产重新打包。

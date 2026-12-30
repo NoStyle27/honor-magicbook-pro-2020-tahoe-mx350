@@ -41,7 +41,7 @@ kmutil inspect -a x86_64 -A /tmp/AuxKC.local | grep -E 'NMIntelFB|PG106Accel' ||
 AUX=/Library/KernelCollections/AuxiliaryKernelExtensions.kc
 cp -p /tmp/AuxKC.local "$AUX.new"; chown root:wheel "$AUX.new"; chmod 644 "$AUX.new"; mv -f "$AUX.new" "$AUX"
 rm -f /tmp/AuxKC.local
-for s in org.mx350.vulkan-prepare org.mx350.pmu580-nafll org.mx350.ram-scanout com.mx350.boot-brightness com.mx350.lockwallpaper-guard; do
+for s in org.mx350.vulkan-prepare org.mx350.pmu580-nafll org.mx350.ram-scanout com.mx350.boot-brightness com.mx350.lockwallpaper-guard com.mx350.dgpu-wake-reset; do
   launchctl enable system/$s 2>/dev/null || true
 done
 echo '运行时装好，AuxKC 已重建。接着把 EFI（完整 OpenCore）包按 docs/07 选方案放进内置盘 EFI（生成自己的 SMBIOS），再重启。'

@@ -21,9 +21,17 @@ echo
 echo "== power"
 pmset -g 2>/dev/null | grep -E 'SleepDisabled|^ sleep |displaysleep' || true
 echo
+echo "== dGPU sleep readiness / wake recovery"
+ioreg -r -n GFX0 -d 1 -w0 2>/dev/null | grep -E '"IOName"|"name"' | head -3 || true
+ioclasscount 2>/dev/null | grep -E 'IONDRVFramebuffer|PG106Accel =' || true
+ioreg -r -k AppleClamshellState -d 1 2>/dev/null | grep -E 'AppleClamshell(CausesSleep|State)' | head -3 || true
+ioreg -r -c PascalGPU -d 1 -w0 2>/dev/null | grep -E '"PS-(pmu580-ready|nafll-lut-ready|s3-wake-count|reset-seq)"' | cut -c1-200 || true
+echo
 echo "== launch daemons"
 launchctl print system/com.mx350.sleepguard 2>/dev/null | grep -E 'state =|last exit code|runs =' | head -3 || true
 launchctl print system/com.mx350.lockwallpaper-guard 2>/dev/null | grep -E 'state =|last exit code|runs =' | head -3 || true
+launchctl print system/com.mx350.dgpu-wake-reset 2>/dev/null | grep -E 'state =|last exit code|runs =' | head -3 || true
+tail -3 /var/log/mx350-dgpu-wake-reset.log 2>/dev/null || true
 echo
 echo "== static lock wallpaper"
 ls -la /var/db/Wallpapers/*/Wallpaper.png 2>/dev/null || true

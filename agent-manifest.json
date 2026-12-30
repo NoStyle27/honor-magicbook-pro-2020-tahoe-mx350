@@ -47,8 +47,8 @@
   "downloads": [
     {
       "file": "dist/mx350-tahoe-runtime-v1.2.tar.gz",
-      "bytes": 69686650,
-      "sha256": "2e4c1b97dc8d796f03b58d580499285d10fdfc0fabe07f3e1d0a655b5084a5fc",
+      "bytes": 62922911,
+      "sha256": "b3685604a5ad9d8ced906430885c92db8be61d1fc0e5b89597d9887af5b0be1d",
       "role": "runtime",
       "contains": [
         "Library/GPUBundles",
@@ -61,8 +61,8 @@
     },
     {
       "file": "dist/mx350-tahoe-efi-v1.2.tar.gz",
-      "bytes": 77763700,
-      "sha256": "74a2d8198b2bbfcb70f27ccba8912c8af67182de215fd5c47c210a42b184137f",
+      "bytes": 76408812,
+      "sha256": "bdb4f70c8e519d755a8470951626af4b71cee79b81bb15f477729d6969e9ae73",
       "role": "efi",
       "contains": [
         "EFI/OC ACPI,Drivers,Kexts,Resources,Tools,OpenCore.efi",
@@ -99,10 +99,15 @@
     "SleepDisabled": 0,
     "getUserBrightness_failed": 0,
     "ps_nv_fault_count": 0,
-    "AppleIntelCFLGraphicsFramebuffer": "loaded"
+    "AppleIntelCFLGraphicsFramebuffer": "loaded",
+    "dGPU_IOName": "#display",
+    "dGPU_name": "#display (data)",
+    "IONDRVFramebuffer": 0,
+    "AppleClamshellCausesSleep": "Yes",
+    "wake_reset_daemon": "com.mx350.dgpu-wake-reset (running)"
   },
   "known_limitations": [
-    "Solution A: sleep/clamshell sleep works (SleepDisabled=0, do NOT install sleepguard). Historical Solution B had S3 wake black screen/panic and used SleepDisabled=1 + sleepguard.",
+    "Solution A: sleep/clamshell works only with both dGPU IOName and name = \"#display\" (removes IONDRVFramebuffer) and the runtime com.mx350.dgpu-wake-reset daemon. SleepDisabled=0; do NOT install sleepguard. The daemon posts/resets the MX350 and restores PMU/NAFLL after wake. Historical Solution B used SleepDisabled=1 + sleepguard.",
     "microphone and camera unavailable; user explicitly asked NOT to repair",
     "no NVIDIA hardware video encode/decode (0 engines)",
     "Solution A: WindowServer must be denied NVMTL (otherwise CA::OGL::Context::push_surface abort loop)",
@@ -116,7 +121,8 @@
     "back up /Library/Extensions, /Library/GPUBundles, AuxKC and EFI/OC first",
     "never publish personal SMBIOS SystemSerialNumber/MLB/SystemUUID/ROM or config.plist",
     "never add NVIDIA firmware or Apple binaries to the repository",
-    "README/CREDITS author attribution must be preserved"
+    "README/CREDITS author attribution must be preserved",
+    "Solution A requires dGPU DeviceProperties IOName/name = #display and com.mx350.dgpu-wake-reset; do not Block IONDRVSupport (AppleBacklightExpert depends on it)."
   ],
   "validation_commands": {
     "kexts": "kmutil showloaded | grep -E 'PascalGPU|NMIntelFB|PG106Accel'",
@@ -124,7 +130,8 @@
     "gpu": "ioreg -r -c PascalGPU -d 1 -w0 | grep -E 'PS-(version|mclk-mhz|nv-fault-count|nv-hw-channels-active|pcie-link)'",
     "state": "bash scripts/verify-state.sh",
     "preflight": "bash scripts/preflight.sh",
-    "sleep": "pmset -g | grep -E 'SleepDisabled|sleep'"
+    "sleep": "pmset -g | grep SleepDisabled; ioclasscount | grep IONDRVFramebuffer; ioreg -r -k AppleClamshellState -d 1 | grep AppleClamshellCausesSleep; launchctl print system/com.mx350.dgpu-wake-reset",
+    "wake_recovery": "ioreg -r -c PascalGPU -d 1 -w0 | grep -E 'PS-(pmu580-ready|nafll-lut-ready)'; MTLCopyAllDevices() should list Intel + NVIDIA MX350"
   },
   "release_url": "https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2",
   "current_solution": "A",
@@ -141,8 +148,14 @@
         "flips": 0,
         "iGPU_framebuffer": "AppleIntelCFLGraphicsFramebuffer",
         "metal_devices": 2,
-        "default_metal_device": "Intel UHD Graphics 630"
-      }
+        "default_metal_device": "Intel UHD Graphics 630",
+        "dGPU_IOName": "#display",
+        "dGPU_name": "#display (data)",
+        "IONDRVFramebuffer": 0,
+        "AppleClamshellCausesSleep": "Yes",
+        "wake_reset_daemon": "com.mx350.dgpu-wake-reset"
+      },
+      "required_runtime_component": "com.mx350.dgpu-wake-reset"
     },
     "B": {
       "name": "MX350 takes over internal display",
@@ -159,7 +172,7 @@
   "downloads_all_in_one": {
     "file": "mx350-tahoe-all-in-one-v1.2.tar.gz",
     "url": "https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/download/v1.2/mx350-tahoe-all-in-one-v1.2.tar.gz",
-    "bytes_approx": 139500000,
+    "bytes_approx": 130000000,
     "contains": [
       "mx350-tahoe-runtime-v1.2",
       "mx350-tahoe-efi-v1.2",

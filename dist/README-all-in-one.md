@@ -21,8 +21,8 @@ cd ../mx350-tahoe-efi-v1.2
 sudo bash scripts/install-efi.sh /Volumes/EFI
 ```
 
-4. 打开 `docs/07-two-solutions.md`，当前推荐 **方案 A**：用 `config.igpu-primary.template.plist` 合并自己的 SMBIOS（**不要给 iGPU 设 class-code**），把 `config/nvmtl-allow.igpu-primary.txt` 放到 `/Library/GPUBundles/nvmtl-allow.txt`，boot-args 用 `config/boot-args.igpu-primary.txt`。改完 `ocvalidate` 后重启。
-5. 重启后运行 `bash scripts/verify-state.sh`。方案 A 期望：WindowServer 走 iGPU、`PG106AccelState="Metal offered, headless"`、`PG106AccelDisplay=No`、flips=0、玻璃正常。
+4. 打开 `docs/07-two-solutions.md`，当前推荐 **方案 A**：用 `config.igpu-primary.template.plist` 合并自己的 SMBIOS（**不要给 iGPU 设 class-code**，并保留 dGPU 的 `IOName`/`name="#display"`），把 `config/nvmtl-allow.igpu-primary.txt` 放到 `/Library/GPUBundles/nvmtl-allow.txt`，boot-args 用 `config/boot-args.igpu-primary.txt`。改完 `ocvalidate` 后重启。
+5. 重启后运行 `bash scripts/verify-state.sh`。方案 A 期望：WindowServer 走 iGPU、`PG106AccelState="Metal offered, headless"`、`PG106AccelDisplay=No`、flips=0、玻璃正常、`IONDRVFramebuffer=0`、`AppleClamshellCausesSleep=Yes`，并且 `com.mx350.dgpu-wake-reset` 为 running。睡眠唤醒后它会自动恢复 MX350；不要安装 sleepguard。
 
 ## 注意
 

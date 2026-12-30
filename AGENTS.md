@@ -46,6 +46,7 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
      （`-ppost pga_pcie3=1 pg106accel_display=0 -nmintelfboff`，**没有** pga_panel/pga_stage）。
      **必须删掉 iGPU 的 `class-code`**（否则 AppleIntel framebuffer 不 keep attach → 软件合成、玻璃消失）；
      移除 iGPU `disable-external-gpu`、不要 `-wegnoegpu`；`SSDT-Disable-DGPU=false`、PascalGPU=true。
+     **必须保留 dGPU 的 DeviceProperties**：`PciRoot(0x0)/Pci(0x1c,0x4)/Pci(0x0,0x0)` 下同时设 `IOName="#display"`（string）和 `name`（data `#display`）。这是移除 dGPU `IONDRVFramebuffer`、恢复合盖睡眠的关键；只改 `IOName` 无效。不要 Block `IONDRVSupport`（AppleBacklightExpert 依赖它）。
    - **方案 B（历史）**：`config/config.template.plist` + `config/nvmtl-allow.txt`；需要 `pga_panel=1 pga_stage=3`、iGPU class-code 00800500。不要与 A 的配置文件混用。
    两个方案的 `PlatformInfo → Generic` 的 `SystemSerialNumber / MLB / SystemUUID / ROM` 都必须用 GenSMBIOS 重新生成；`SystemProductName = MacBookPro16,1`；改完 `ocvalidate`。
 5. 重启前读一遍 `docs/03-troubleshooting.md`。重启后：
@@ -54,13 +55,15 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
    - 方案 A：`PG106AccelState = "Metal offered, headless"`、`PG106AccelDisplay = No`、`flips = 0`；
      方案 B：`PG106AccelDisplay = Yes`、flips 增长
    - `sysctl -n debug.nmintelfb_ram` 应为 `3`；方案 A 的 `pmset -g | grep SleepDisabled` 应为 `0`（睡眠正常；只有方案 B 才为 1）
+   - 方案 A 睡眠：`ioclasscount | grep IONDRVFramebuffer` = 0；`ioreg -r -k AppleClamshellState -d 1 | grep AppleClamshellCausesSleep` = Yes；`launchctl print system/com.mx350.dgpu-wake-reset` 显示 running。
+   - 唤醒后 MX350：`ioreg -r -c PascalGPU -d 1 -w0 | grep PS-pmu580-ready` 应为 Yes；`MTLCopyAllDevices()` 返回 Intel + NVIDIA MX350。若只剩 Intel，检查 `/var/log/mx350-dgpu-wake-reset.log`。
 6. 若任何一步失败：按 docs/03 用 U 盘 iGPU EFI 启动 → 恢复备份 → 从 iGPU 进入并汇报现场。
    **不要**反复试错重启；方案 A 睡眠已正常，只有方案 B 才需要防睡眠。
 
 ## 不要做（hard rules）
 
 - **不要**修麦克风、摄像头（已确认不可用，用户明确不需要）。README/docs 已如实标注，不要把它改回“正常”。
-- **方案 A 睡眠已正常：保持 `SleepDisabled=0`，不要安装/加载 `com.mx350.sleepguard`。** 方案 B 历史上有 S3 唤醒黑屏/panic，才用 `config/optional-solution-b/com.mx350.sleepguard.plist` 并保持 `SleepDisabled=1`。
+- **方案 A 睡眠已正常：保持 `SleepDisabled=0`，不要安装/加载 `com.mx350.sleepguard`。** 但必须保留 dGPU DeviceProperties 的 `IOName`/`name` = `#display` 和 `com.mx350.dgpu-wake-reset` 守护；否则 `IONDRVFramebuffer=1`、合盖不睡，或唤醒后 MX350 不在 Metal 设备列表中。不要用 `Block IONDRVSupport` 代替此修复。方案 B 历史上有 S3 唤醒黑屏/panic，才用 `config/optional-solution-b/com.mx350.sleepguard.plist` 并保持 `SleepDisabled=1`。
 - **不要**把 SIP (csr-active-config=0x0A43)、SMBIOS 序列号、个人 `config.plist` 上传到仓库/issue。
 - **不要**把 NVIDIA 固件、Apple 系统二进制或未知来源的 EFI 加进仓库。
 - **不要把方案 B 的“能到 60 fps”当保证**：实测 18–25 fps（有 DSH/Electron 负载）；方案 A 是 iGPU 原生桌面，保持 60。`docs/04-performance.md` 是口径。
@@ -81,7 +84,7 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 | `debug.nmintelfb_ram` | 3 |
 | EDID/尺寸 | 16.1″ (356×200 mm)；eDP 128B EDID |
 | brightness-probe | 100；`GetUserBrightness` 无 fail |
-| 睡眠 | 方案 A：`SleepDisabled=0`、睡眠正常（不要 sleepguard）；方案 B：`SleepDisabled=1` + sleepguard |
+| 睡眠 | 方案 A：`SleepDisabled=0`、`IONDRVFramebuffer=0`、`AppleClamshellCausesSleep=Yes`、`com.mx350.dgpu-wake-reset` running（不要 sleepguard）；方案 B：`SleepDisabled=1` + sleepguard |
 | 麦克风/摄像头 | **不可用**（用户不要求修） |
 
 ## 入口文件
@@ -95,6 +98,7 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 - `docs/05-sources-and-versions.md` / `CREDITS.md` — 上游、版本、作者（必须尊重）
 - `agent-manifest.json` — 机器可读目标、文件校验值、验收条件
 - `llms.txt` — 文档索引
+- `patches/source/mx350-dgpu-wake-reset/` — 睡眠/唤醒后 MX350 自动恢复守护源码、脚本、plist 与说明
 - `dist/` — 可直接下载的运行时分发包/EFI 包/源码包
 
 ## 给后续 Agent 的协作要求

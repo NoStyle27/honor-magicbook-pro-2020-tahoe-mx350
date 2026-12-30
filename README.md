@@ -8,14 +8,14 @@
 
 **GitHub Release v1.2（所有文件都在这一页）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>**
 
-> 🚀 **只想下载一个文件**：用 CI 合并的 [`mx350-tahoe-all-in-one-v1.2.tar.gz`](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/download/v1.2/mx350-tahoe-all-in-one-v1.2.tar.gz)（约 133 MB）。解压后同时得到 **runtime** 和 **完整 OpenCore EFI**，不用去别处找 kext、工具或 EFI。
+> 🚀 **只想下载一个文件**：用 CI 合并的 [`mx350-tahoe-all-in-one-v1.2.tar.gz`](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/download/v1.2/mx350-tahoe-all-in-one-v1.2.tar.gz)（约 130 MB）。解压后同时得到 **runtime** 和 **完整 OpenCore EFI**，不用去别处找 kext、工具或 EFI。
 >
 > ⚠️ 唯一不能打包的是 **NVIDIA 580.196.11 固件 `fw580`**（许可原因），需按 docs/02 从合法来源放入 `/usr/local/share/pascalgpu/fw580`；其余都在这一个 Release 里。
 
 | 下载 | 大小 | 内容 |
 |---|---:|---|
-| [mx350-tahoe-runtime-v1.2.tar.gz](dist/mx350-tahoe-runtime-v1.2.tar.gz) | 66 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、5 个 LaunchDaemon、文档与安装脚本 |
-| [mx350-tahoe-efi-v1.2.tar.gz](dist/mx350-tahoe-efi-v1.2.tar.gz) | 74 MB | **完整 OpenCore EFI**：完整 `EFI/`（ACPI / Drivers / Kexts / Resources / Tools / OpenCore.efi）；只带脱敏 config 模板，不含个人 SMBIOS；这就是本机 EFI 的打包 |
+| [mx350-tahoe-runtime-v1.2.tar.gz](dist/mx350-tahoe-runtime-v1.2.tar.gz) | 约 60 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、6 个 LaunchDaemon（含 `com.mx350.dgpu-wake-reset`）、文档与安装脚本 |
+| [mx350-tahoe-efi-v1.2.tar.gz](dist/mx350-tahoe-efi-v1.2.tar.gz) | 约 73 MB | **完整 OpenCore EFI**：完整 `EFI/`（ACPI / Drivers / Kexts / Resources / Tools / OpenCore.efi）；只带脱敏 config 模板，不含个人 SMBIOS；这就是本机 EFI 的打包 |
 | [mx350-tahoe-source-v1.2.tar.gz](dist/mx350-tahoe-source-v1.2.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、中文文档的完整快照（`.git`/`dist` 除外） |
 | [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) | — | 下载后先 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` |
 
@@ -49,7 +49,7 @@
 > 它不是把独显压到 100%：`MTLCreateSystemDefaultDevice()` 仍是 Intel，只有支持 `MTLCopyAllDevices()` 的应用才能选 MX350。
 > 我们同一 Metal kernel 实测 MX350 还比 iGPU 慢 2.6–3.6 倍（见 docs/07）；所以**不要为了用而用**。
 
-### 方案 A 当前状态（2026-12-30 23:16）
+### 方案 A 当前状态（2026-12-31 05:45，含睡眠修复）
 
 - ✅ iGPU：`AppleIntelCFLGraphicsFramebuffer 24.0.5` + `AppleIntelKBLGraphics`，Metal 3，1920×1080；WindowServer 约 20% CPU，玻璃/动画已恢复
 - ✅ WindowServer 被 allowlist 明确 deny：`NVMTLDriver: denied by list: no device for WindowServer`
@@ -57,10 +57,12 @@
 - ✅ `MTLCopyAllDevices()`：Intel UHD 630（默认）+ MX350 (PascalGPU) (NVMTL over … NVK GP107)
 - ✅ 在 MX350 上跑通 4M/8M 元素 Metal 计算并校验结果（设备真的被调用）；同时发现其耗时是 iGPU 的 2.6–3.6 倍
 - ✅ 电池、Wi‑Fi、蓝牙、内建音频输出、触控板/键盘；锁屏/登录窗颜色正常（l10r 修复保留）
-- ✅ 睡眠/合盖睡眠已恢复正常（方案 A 的 iGPU 原生显示路线；`SleepDisabled=0`，防睡眠守护已移除）。方案 B 历史上有 S3 唤黑屏/panic，仅 B 需要 sleepguard。
+- ✅ 睡眠/合盖睡眠已恢复正常（2026-12-31 修复）：在 dGPU DeviceProperties 同时设置 `IOName = "#display"` 和 `name = "#display"`，让 `IONDRVFramebuffer` 不再挂到 MX350；`IONDRVFramebuffer=0`、`AppleClamshellCausesSleep=Yes`。iGPU 的 `AppleIntelCFLGraphicsFramebuffer` 与 `AppleBacklightExpert` 正常；`SleepDisabled=0`，sleepguard 仍不安装。
+- ✅ 睡眠唤醒后的 MX350 自动恢复：`com.mx350.dgpu-wake-reset` 在唤醒后按需执行 `pascalgpuctl reset` / `pmu580ctl boot` / `nafll-init`；实测唤醒后 `MTLCopyAllDevices()` 仍返回 Intel + MX350，Metal compute 校验通过。
 - ⛔ 内建麦克风、摄像头不可用（设备可枚举，采集不工作；用户明确不需要修）
 - ⛔ MX350 NVDEC/NVENC 在硅片上是 0 个物理引擎；硬件视频解码只能用 CPU
 - ⚠️ 目前没有普通应用在后台自动用 MX350；需要 app 显式选择（详见 [docs/07-two-solutions.md](docs/07-two-solutions.md)）
+- ⚠️ 不要移除 runtime 中的 `com.mx350.dgpu-wake-reset`，也不要删除模板里 dGPU 的 `IOName`/`name` 属性；否则唤醒后 MX350 会留在 `PS-pmu580-ready=No`，`vkCreateDevice` 失败。
 
 ### 方案 B（历史，不建议）
 
@@ -76,7 +78,7 @@ MX350 通过 `PascalGPU` + `NVMTLDriver`（Metal→Vulkan→NVK）参与系统�
 
 ---
 
-## 本机最终状态（2026-12-30 23:16，方案 A）
+## 本机最终状态（2026-12-31 05:45，方案 A）
 
 | 项目 | 值 |
 |---|---|
@@ -91,7 +93,7 @@ MX350 通过 `PascalGPU` + `NVMTLDriver`（Metal→Vulkan→NVK）参与系统�
 | PascalGPU | 0.46.3-v7.1.3 / UUID `F38F3252-…` |
 | NMIntelFB | 0.2.8 / UUID `58BF6ABA-…`（kext 在 AuxKC；方案 A 不接管 iGPU 显示） |
 | 已验证的 Metal 设备 | 2：Intel UHD 630（默认，lowPower）+ NVIDIA MX350（NVMTL over NVML…NVK GP107） |
-| 睡眠 | ✅ 方案 A 正常：`SleepDisabled=0`；不要安装 sleepguard（只属历史方案 B） |
+| 睡眠 | ✅ 方案 A 正常：`SleepDisabled=0`；不要 sleepguard；保留 dGPU `IOName`/`name=#display` 与 `com.mx350.dgpu-wake-reset`；唤醒后自动恢复 MX350 |
 
 ---
 
@@ -121,13 +123,13 @@ config/
   boot-args.igpu-primary.txt  方案 A boot-args
   boot-args.mx350-primary.txt 方案 B boot-args
   nvrm610.conf / nvmtl-allow.txt
-  launchdaemons/              lockwallpaper-guard 等 LaunchDaemon（方案 A 不装 sleepguard）
+  launchdaemons/              lockwallpaper-guard、dgpu-wake-reset 等 LaunchDaemon（方案 A 不装 sleepguard）
   optional-solution-b/        历史方案 B 用的 sleepguard（A 不要安装）
   usr_local_sbin/mx350-lockwallpaper-guard.sh
 patches/
   NMIntelFB-0.2.8-magicbook-pro-2020.patch   （对上游 0.2.8 源码）
   PG106Accel-0.3.3-magicbook-pro-2020.patch  （对上游 0.3.3 源码）
-  source/…                    打好补丁后的完整 GPL 源码（方便直接阅读/编译）
+  source/…                    打好补丁后的完整 GPL 源码（含 mx350-dgpu-wake-reset 唤醒恢复守护）
   README.md                   补丁应用顺序与编译命令
 prebuilt/
   NMIntelFB.kext   PG106Accel.kext          本机验证过的最终二进制
@@ -152,7 +154,7 @@ scripts/
 5. **PG106Accel 无 plane 事务委派**：不再吞掉 `getPlaneIOSurface(0,0)==nullptr` 的 display-pipe 事务，交给 IOAcceleratorFamily2 基类（保底路径）。
 6. **★ 锁屏色偏的最终修复：`l10r` 10-bit → 8-bit 转换**。Tahoe 只把登录窗/锁屏合成成 `l10r`（ARGB2101010）。上游 PG106Accel 的 `PgaXr10Lut` 用的是 `(i-384)>>1` 的扩展范围曲线（512→64，正确 128），把锁屏压得又暗又高对比。改为 NullMoth 的「每通道取 10 位的高 8 位」公式后锁屏颜色恢复。
 7. **锁屏壁纸**：Aerial 动态壁纸的 4K 截图走 MPS Lanczos，NVMTL 翻译 imageblock 非线性格子失败 → 色阶块/抽动。把 wallpaper Store 的 `Idle` 也换成静态 1080p 图并加 `lockwallpaper-guard`。
-8. **睡眠**：方案 B 曾因 NMIntelFB 的 S3 恢复不全而需要 `pmset disablesleep 1` + sleepguard；改用方案 A（iGPU 原生显示）后睡眠/合盖睡眠已恢复正常，**已移除 sleepguard、`SleepDisabled=0`**。仅历史方案 B 保留 optional 配置。
+8. **睡眠 / 唤醒**：dGPU 的 `IONDRVFramebuffer` 会让 `AppleClamshellCausesSleep=No`；同时 spoof dGPU `IOName` 与 `name` 为 `#display` 后它不再挂载，`AppleClamshellCausesSleep=Yes`。唤醒后由 `com.mx350.dgpu-wake-reset` 自动 reset/POST GPU、恢复 PMU/NAFLL，使 MX350 继续可调用。**不装 sleepguard、`SleepDisabled=0`**；仅历史方案 B 保留 optional 配置。见 [docs/07-two-solutions.md](docs/07-two-solutions.md)。
 
 ---
 
@@ -163,8 +165,8 @@ scripts/
 1. 先按 OpenCore 的标准流程装好一台 **只走 UHD 630 的 iGPU 安全基线**，并准备一个能进 iGPU 系统的 U 盘 EFI 备份。不要跳过这一步。
 2. 下载同一个 Release 里的 **runtime** 和 **完整 OpenCore EFI** 包（本仓库 `dist/` 同内容），先用 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` 校验；按 docs/02 从合法来源准备 NVIDIA 固件 `fw580`（包内不含）。
 3. 解压 runtime 包，运行 `sudo bash scripts/install-runtime.sh`（已含编译好的 NMIntelFB/PG106Accel；想自己编译再用 `patches/` 与 `build-from-source.sh`）。EFI 包用 `sudo bash scripts/install-efi.sh /Volumes/EFI` 或手动部署。
-4. **方案 A（推荐）**：用 `config/config.igpu-primary.template.plist`，去掉 iGPU 的 `class-code`、移除 `disable-external-gpu` 与 `-wegnoegpu`，按 `config/boot-args.igpu-primary.txt` 设置，并用 `config/nvmtl-allow.igpu-primary.txt` 覆盖 `/Library/GPUBundles/nvmtl-allow.txt`。加自己的 SMBIOS 后写回 `config.plist`。方案 B 的历史配置/开关见 docs/07。
-5. 部署、重建 AuxKC、重启，然后运行 `scripts/verify-state.sh` 检查；方案 A 应看到 `PG106AccelState=Metal offered, headless`、`PG106AccelDisplay=No`、iGPU 为 AppleIntelCFLGraphicsFramebuffer。
+4. **方案 A（推荐）**：用 `config/config.igpu-primary.template.plist`，去掉 iGPU 的 `class-code`、移除 `disable-external-gpu` 与 `-wegnoegpu`，按 `config/boot-args.igpu-primary.txt` 设置，并用 `config/nvmtl-allow.igpu-primary.txt` 覆盖 `/Library/GPUBundles/nvmtl-allow.txt`。**模板还包含 dGPU DeviceProperties `IOName`/`name = "#display"`，两行必须保留。** 加自己的 SMBIOS 后写回 `config.plist`。方案 B 的历史配置/开关见 docs/07。
+5. 部署、重建 AuxKC、重启，然后运行 `scripts/verify-state.sh` 检查；方案 A 应看到 `PG106AccelState=Metal offered, headless`、`PG106AccelDisplay=No`、iGPU 为 AppleIntelCFLGraphicsFramebuffer、`IONDRVFramebuffer=0`、`AppleClamshellCausesSleep=Yes`。`launchctl print system/com.mx350.dgpu-wake-reset` 应为 running。
 6. 如遇任何问题：F12 从 U 盘的安全 iGPU EFI 进入，再按 [docs/03-troubleshooting.md](docs/03-troubleshooting.md) 回退。
 
 **NVIDIA 固件、Apple 系统文件不在仓库里**；`docs/05-sources-and-versions.md` 记录了所有上游来源与版本，`dist/README.md` 说明每个压缩包怎么用。

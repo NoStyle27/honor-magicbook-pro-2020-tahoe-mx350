@@ -1,6 +1,7 @@
 # 07 · 两种方案：iGPU 主渲染 + MX350 加速，或 MX350 接管内屏
 
-> 2026-12-30 23:16 的状态：本机 **当前运行方案 A**（iGPU 主显示 + MX350 headless Metal）。
+> 2026-12-31 05:45 的状态：本机 **当前运行方案 A**（iGPU 主显示 + MX350 headless Metal）。
+> 12-31 新增的睡眠修复（dGPU `IOName`/`name` spoof + 唤醒恢复守护）见下文，必须与配置模板一起使用。
 > 方案 B 是这之前验证过的“MX350 接管内屏”，作为历史路线仍保留配置与说明；**不建议新用户使用 B**。
 
 ## 一句话对比
@@ -13,7 +14,7 @@
 | 桌面帧率/体感 | 与 iGPU 基线一致：顺滑 60Hz，Liquid Glass 正常 | 18–25 fps（Electron 有负载时），玻璃/动画不顺 |
 | 是否自动用 MX350 | 否。`MTLCreateSystemDefaultDevice()` = Intel；需用 `MTLCopyAllDevices()` 选它 | 是，WindowServer 默认就是它 |
 | 稳定性 | 23:12 起运行 20 分钟无 WindowServer 崩溃，正常登录 | 出现过 `pipeline: Vulkan is not up...` 崩溃循环；还有 `waiting for PG106FB` 启动竞态 |
-| 睡眠/合盖 | ✅ 已恢复：`SleepDisabled=0`，不装 sleepguard | ⛔ 历史问题：S3 唤醒黑屏/panic，需 `SleepDisabled=1` + sleepguard |
+| 睡眠/合盖 | ✅ 已恢复：`SleepDisabled=0`，不装 sleepguard；需 dGPU `IOName`/`name` spoof 和 `com.mx350.dgpu-wake-reset` | ⛔ 历史问题：S3 唤醒黑屏/panic，需 `SleepDisabled=1` + sleepguard |
 | 如何开启 | `config/config.igpu-primary.template.plist` + `config/nvmtl-allow.igpu-primary.txt` | `config/config.template.plist` + `config/nvmtl-allow.txt` |
 
 **结论：在“不破坏 iGPU 的 60fps 桌面与稳定性”的前提下，方案 A 是目前最优可用解。** 睡眠也已恢复正常（`SleepDisabled=0`，无需 `com.mx350.sleepguard`）。 它不是“把独显压到 100%”——我们无法让 WindowServer 安全使用 NVMTL，而且实测简单 Metal 计算 MX350 比 iGPU 还慢（见下）。
@@ -35,6 +36,14 @@
 5. `/Library/GPUBundles/nvmtl-allow.txt` 用 `config/nvmtl-allow.igpu-primary.txt`：在显式 denylist 顶部加入
    `-WindowServer`、`-Dock`、`-SystemUIServer`、`-iconservicesagent`、`-WallpaperAgent` 等（完整列表见文件）。
    否则 WindowServer 会去拿 headless NVMTL 设备，登录取完 1 秒就崩回锁屏。
+6. **dGPU DeviceProperties（睡眠修复必需）**：在
+   `DeviceProperties → Add → PciRoot(0x0)/Pci(0x1c,0x4)/Pci(0x0,0x0)` 设置
+   `IOName` = 字符串 `#display`，并设置 `name` = 数据（Data）`#display`。
+   这样 `IONDRVFramebuffer` 的 `IONameMatch=display` 不再匹配 MX350。
+   只改 `IOName` 不够（`name` 仍为 data `display`，实测 `IONDRVFramebuffer=1`，合盖仍不睡）。
+   不要 `Block` `com.apple.iokit.IONDRVSupport`：`AppleBacklightExpert` 依赖它，会被重新加载。
+7. runtime 会安装 `com.mx350.dgpu-wake-reset` 守护进程（见下文“睡眠与唤醒”）。
+   它不能换成 sleepguard：sleepguard 是方案 B 的 `SleepDisabled=1` 保护，方案 A 要保持 `SleepDisabled=0`。
 
 ### 成功时的状态
 
@@ -50,6 +59,14 @@ ioreg -r -c PG106Accel -d 1 -w0
   MetalPluginName = "../../../Library/GPUBundles/NVMTLDriver"
   PG106AccelStats.flips = 0    ← 不参与扫描输出，不再有 ram_wait 30ms 的桌面代价
 
+ioreg -r -n GFX0 -d 1 -w0 | grep -E 'IOName|name'
+  IOName = "#display"
+  name   = <"#display">
+ioclasscount | grep IONDRVFramebuffer
+  IONDRVFramebuffer = 0
+ioreg -r -k AppleClamshellState -d 1 | grep AppleClamshellCausesSleep
+  AppleClamshellCausesSleep = Yes
+
 log show ... | grep WindowServer ...
   NVMTLDriver: denied by list: no device for WindowServer
 ```
@@ -64,6 +81,55 @@ log show ... | grep WindowServer ...
 ```
 
 `MTLCreateSystemDefaultDevice()` 返回 Intel。系统应用/只拿默认设备的应用仍然走 iGPU；支持枚举 GPU 的软件才能挑 MX350。
+
+### 睡眠与唤醒：dGPU spoof 与自动恢复（2026-12-31）
+
+**合盖不再睡眠的根因是 dGPU 的 `IONDRVFramebuffer`。**
+`IONDRVFramebuffer` 的匹配条件包含 `IONameMatch = "display"`；NVIDIA 的
+IOPCIDevice 同时有 `IOName="display"` 和 data 属性 `name=<"display">`。
+IONDRV 会在 MX350 上挂一个 phantom framebuffer，使 macOS 把 dGPU 当成额外显示设备，
+结果 `AppleClamshellCausesSleep=No`；此时 `PG106AccelState` 仍可能是
+`Metal offered, headless`，所以只看加速器状态会误判。
+
+在 `config/config.igpu-primary.template.plist` 的
+`DeviceProperties → Add → PciRoot(0x0)/Pci(0x1c,0x4)/Pci(0x0,0x0)` 中同时设置：
+
+```text
+IOName = "#display"      # string
+name   = b"#display"     # data
+```
+
+实测结果：
+
+```text
+IONDRVFramebuffer = 0
+AppleClamshellCausesSleep = Yes
+AppleIntelCFLGraphicsFramebuffer + AppleBacklightExpert 仍正常
+```
+
+只改 `IOName` 不够：`name` 仍为 `display` 时 `IONDRVFramebuffer` 仍为 1。
+也不要直接 `Block` `IONDRVSupport`；`AppleBacklightExpert` 依赖它，Block 会被依赖重新加载。
+
+**唤醒后 MX350 恢复。** 即便上述修复成功，PascalGPU 自己的 S3 wake 路径仍可能留下
+`PS-pmu580-ready=No`、`PS-nafll-lut-ready=No`；此时 `PG106Accel` 显示
+`Metal offered`，但 NVK 的 `vkCreateDevice` 会以 `VK_ERROR_OUT_OF_DEVICE_MEMORY`
+失败，`MTLCopyAllDevices()` 只剩 Intel。
+
+runtime 中的 `com.mx350.dgpu-wake-reset` 在唤醒后检查状态：
+
+- PMU 未 ready：用 `pascalgpuctl reset`（DGPU ACPI OFF/ON + 重新 POST）恢复 GPU，
+  再 `mx350-prepare-vulkan`、`pmu580ctl boot`；
+- PMU ready：不 reset，只补 `pmu580ctl nafll-init` 和 `pmu580ctl lock 1442812`。
+
+验证：唤醒后 `MTLCopyAllDevices()` 返回 2 个设备（Intel + NVIDIA MX350），
+MX350 Metal compute 校验通过；`PS-pmu580-ready=Yes`、`PS-nafll-lut-ready=Yes`。
+日志在 `/var/log/mx350-dgpu-wake-reset.log`。
+没有守护进程或守护进程未运行时，手动按上面的顺序执行同样命令也能恢复
+（从 `pascalgpuctl reset` 开始）。
+
+注意：唤醒后的前几秒 `AppleClamshellCausesSleep` 可能短暂仍为 No；
+等状态恢复、确认它为 Yes 后再合盖。不要把 dGPU 的 `IOName`/`name` 改回 `display`，
+也不要删除 `com.mx350.dgpu-wake-reset`。
 
 ### 实测：它能分担多少？
 
@@ -84,6 +150,10 @@ log show ... | grep WindowServer ...
 4. `debug.nmintelfb_ram` 应为 3（在 iGPU 模式下它仍会被设，但不意味着 NMIntelFB 在显示）。
 5. 重启；用上面的“成功时状态”检查。
 
+方案 A 还需保留模板里的 dGPU `IOName`/`name="#display"` 并加载 runtime 的
+`com.mx350.dgpu-wake-reset`；否则睡眠/唤醒后 MX350 会失效。详见本页的
+“睡眠与唤醒”。
+
 ## 方案 B：MX350 接管内屏（历史，不推荐）
 
 - 需要 `pga_panel=1 pga_stage=3`、`pga_pcie3=1 -ppost`，不设 `pg106accel_display=0`。
@@ -102,4 +172,5 @@ log show ... | grep WindowServer ...
 - `config/config.template.plist` — 方案 B 的 EFI 配置模板（旧）
 - `config/nvmtl-allow.txt` / `config/boot-args.mx350-primary.txt` — 方案 B
 - `config/config.safe-igpu.template.plist` — 任何方案失败时的 iGPU 安全回退
+- `patches/source/mx350-dgpu-wake-reset/` — 唤醒恢复守护源码与安装说明
 - 历史记录：`docs/04-performance.md`、`docs/06-changelog.md`

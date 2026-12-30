@@ -103,7 +103,7 @@ PciRoot(0x0)/Pci(0x2,0x0):
 
 ### 仍未解决
 
-- **S3 睡眠/唤醒黑屏（仅历史方案 B）** → B 曾用 `disablesleep=1` 保护；当前方案 A 改用 iGPU 原生显示，睡眠/合盖睡眠已恢复正常（见 docs/07）。
+- **S3 睡眠（方案 A 已解决；仅历史方案 B 未解决）** → A 需保留 dGPU `IOName`/`name=#display` spoof 与 `com.mx350.dgpu-wake-reset`；B 曾用 `disablesleep=1` 保护。见 docs/07。
 - **桌面合成 fps 仍远低于 iGPU 的 60**（MX350 是离屏渲染 + CPU copy 扫描输出；见 04 第 6、7 节）。
 - **内建麦克风、摄像头不可用**（设备可枚举，但采集不可用；用户不需要，不修）。
 - **硬件视频编解码**：MX350 没有物理 NVDEC/NVENC 引擎（`PS-ptop` 确认为 0），只能 CPU 解码。
@@ -112,7 +112,7 @@ PciRoot(0x0)/Pci(0x2,0x0):
 
 ## 5. 必须做的三个收尾设置（否则体验会坏）
 
-1. **睡眠**：当前方案 A 已恢复正常（`SleepDisabled=0`，不需要 sleepguard）；原始的 `sleep 0 displaysleep 0` 保持不变（不合盖不自动睡眠）。仅历史方案 B 使用 `config/optional-solution-b/com.mx350.sleepguard.plist` 每 300 秒 `pmset -a disablesleep 1`。
+1. **睡眠**：当前方案 A 已恢复正常（`SleepDisabled=0`，不需要 sleepguard）；需要 dGPU DeviceProperties 的 `IOName`/`name="#display"` 和 `com.mx350.dgpu-wake-reset`。原始的 `sleep 0 displaysleep 0` 保持不变（不合盖不自动睡眠）。仅历史方案 B 使用 `config/optional-solution-b/com.mx350.sleepguard.plist` 每 300 秒 `pmset -a disablesleep 1`。
 2. **锁屏静态壁纸**：`/usr/local/sbin/mx350-lockwallpaper-guard.sh` + `com.mx350.lockwallpaper-guard.plist`，发现 `/var/db/Wallpapers/*/Wallpaper.png` > 1920×1080 就用 `sips` 缩到 1920×1080。另需把 `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` 中所有 `Idle.Content`（原 `com.apple.wallpaper.choice.aerials`）换成同一份 `com.apple.wallpaper.choice.image`——只改 Desktop 不够，锁屏是 `Idle`。若不会改 plist，可先在系统设置里选一张**静态**壁纸，并把屏保设为“不使用/关闭”，然后确认锁屏不播动态航拍。
 3. **不要安装新的 NVIDIA 驱动 / 改 `nvrm610.conf` 里的性能参数**；需要重编 kext 时按 docs/02。
 
