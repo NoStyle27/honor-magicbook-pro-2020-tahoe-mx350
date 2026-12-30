@@ -7,19 +7,23 @@
 - [AGENTS.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/AGENTS.md): 先读；硬约束、安装顺序、验证命令、回退。
 - [agent-manifest.json](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/agent-manifest.json): 机器可读目标、下载文件 SHA-256、验收表。
 - [README.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/README.md): 总览、下载、已知限制。
+- [docs/07-two-solutions.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/07-two-solutions.md): 两个方案对比；当前推荐方案 A（iGPU 主 + MX350 headless）。
 - [docs/02-install-guide.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/02-install-guide.md): 安装步骤。
 - [docs/03-troubleshooting.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/03-troubleshooting.md): 回退 / iGPU 安全 EFI。
 - [docs/04-performance.md](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/blob/main/docs/04-performance.md): 为什么 iGPU 更流畅、60fps 的真相与可做项。
 
 ## Downloads
 
-- [GitHub Release v1.1 assets](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.1): runtime / EFI / source / SHA256SUMS，四个文件。
+- [GitHub Release v1.2 assets](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2): runtime / EFI / source / SHA256SUMS，四个文件。
 
 - [dist/](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/tree/main/dist): runtime 打包、EFI 打包、源码包、SHA256SUMS。
 - 发布包直接从仓库 `dist/` 下载；源码也可以在 GitHub 的 Code → Download ZIP 获得。
 - 不含 NVIDIA 固件（须用户按上游说明从合法来源提取 `fw580`）。
 
 ## Facts (do not overclaim)
+
+- **当前方案 A（推荐）**：iGPU 主显示；WindowServer 被 nvmtl-allow deny；MX350 作为 headless Metal 第二设备；默认设备仍是 Intel；MX350 实测比 iGPU 慢 2.6–3.6×。
+- 方案 B（历史，不推荐）：MX350 接管内屏（18–25fps；崩溃循环/启动竞态）。
 
 - Verified: macOS 26.7.3 (25G342); NMIntelFB 0.2.8 UUID 58BF6ABA-BD95-34FD-8006-ADBF1BDDF829; PG106Accel 0.3.3 UUID 8175832A-8557-30E7-8AAF-E42AE0A19822; PascalGPU 0.46.3.
 - 锁屏色偏已修（l10r top-8-bit conversion, gamma10）。

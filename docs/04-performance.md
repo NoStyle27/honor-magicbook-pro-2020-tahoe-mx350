@@ -116,3 +116,22 @@ ioreg -r -c PascalGPU -d 1 -w0 | grep -E 'PS-(mclk-mhz|vcore-uv|temp-c|nv-fault-
 4. 如果**日常最在意 60 顺滑**：可以一直用 U 盘/内置的 `config.safe-igpu.plist` 的 iGPU 模式（`-wegnoegpu` + `SSDT-Disable-DGPU=True`），iGPU 是原生直连，桌面动画 60 顺滑；需要 MX350 的 3D/Metal 时再切回 MX350 配置。MX350 目前适合“需要独显计算/3D”而不是“日常桌面 60”。
 
 **结论：MX350 的 2D 桌面在关闭 Electron 后台后可以接近 60（轻载均值约 53，`ram_wait` 12 ms），但现阶段不能稳定 60；iGPU 直连可以。若要全场景 60，需要上游做 zero-copy/驱动内合成，不在本仓库可修范围。** 麦克风与摄像头按要求不修，已在 README 和文档 01 标为不可用。
+
+
+## 8. 2026-12-30 23:16：方案 A（iGPU 主渲染 + MX350 headless）的实测
+
+当前推荐的 **方案 A** 不再用 MX350 画桌面：iGPU 的 `AppleIntelCFLGraphicsFramebuffer` 负责内屏和 WindowServer，`PG106Accel` 以 headless 模式只提供第二块 Metal 设备。
+
+- 状态：`PG106AccelState = "Metal offered, headless"`、`PG106AccelDisplay = No`、`PG106AccelMode = "headless (pg106accel_display=0)"`、`PG106AccelStats.flips=0`；
+- `log show` 中 WindowServer 被 allowlist 拦截：`NVMTLDriver: denied by list: no device for WindowServer`；玻璃效果恢复，WindowServer 约 20% CPU；
+- `MTLCopyAllDevices()` 返回 2 个设备：`Intel(R) UHD Graphics 630`（lowPower，默认）与 `NVIDIA GeForce MX350 (PascalGPU) (NVMTL over … (NVK GP107))`；`MTLCreateSystemDefaultDevice()` 返回 Intel；
+- 用 Swift + Metal 在两者上跑相同 compute kernel，**结果都正确，但 MX350 更慢**：
+
+| 负载 | Intel UHD 630 | MX350 (NVMTL) |
+|---|---:|---:|
+| 8M 元素 ×16 次 FMA | 8.46 ms | 22.31 ms |
+| 2M 元素 ×512 次 FMA | 12.78 ms | 46.44 ms |
+
+（Wall time，8/4 次迭代均值；两个设备都通过 `c[12345]` 结果校验。MX350 上的 `gpuStartTime/gpuEndTime` 为 0，故用墙钟。）
+
+结论：**方案 A 是当前最稳的“利用独显”方式**：它不再伤害桌面 60fps，但当前 NVK/NVMTL 路径的 MX350 算力不适合当通用加速器；只有支持 `MTLCopyAllDevices()` 的特定应用显式选它时才有意义。曾尝试让 WindowServer 也走 NVMTL → 登录界面在 `CA::OGL::Context::push_surface` 断言中崩溃循环；不要这么做。也不要为了方案 A 给 iGPU 设 `class-code`（会失去 AppleIntel framebuffer，回退软件合成）。完整对比/切换见 [07-two-solutions.md](07-two-solutions.md)。

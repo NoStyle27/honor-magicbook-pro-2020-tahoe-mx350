@@ -50,3 +50,16 @@
 - 用户确认：“成功了！”（锁屏颜色）。
 - 系统信息屏幕尺寸正确 16.1″（用户确认）。
 - 1080p 桌面 22–25 fps（DSH Desktop/Electron 有负载时；暂停 Electron 后轻量 CA 动画平均 ~53 fps），无丢帧，无 GPU fault，GPU 温度 62℃。
+
+
+## 2026-12-30 22:30–23:16 · 方案 A：iGPU 主渲染 + MX350 headless Metal
+
+- 在 iGPU 安全基线上验证“dGPU 只做离屏 Metal”：
+  - 保留 `AppleIntelCFLGraphicsFramebuffer`；移除 iGPU `class-code` 和 `disable-external-gpu`，去掉 `-wegnoegpu`，启用 `PascalGPU.kext`，跳开 `SSDT-Disable-DGPU`；
+  - boot-args 用 `-ppost pga_pcie3=1 pg106accel_display=0 -nmintelfboff`，去掉 `pga_panel=1 pga_stage=3`；
+  - allowlist 必须 deny `WindowServer` 以及 `Dock`/`SystemUIServer`/`iconservicesagent` 等系统 UI。
+- **失败教训 1**：allowlist 仍允许 WindowServer → headless NVMTL 设备被它选走，登录后 (lockscreen) 元素缺失，`CA::OGL::Context::push_surface` SIGABRT 崩溃循环；必须 deny WindowServer。
+- **失败教训 2**：照抄方案 B 的 iGPU `class-code` → `AppleIntelCFLGraphicsFramebuffer` 没 keep attach，只剩 `IONDRVFramebuffer`/无 Metal，WindowServer 120% CPU、玻璃消失。删掉 `class-code` 后恢复。
+- 成功状态：`PG106AccelState="Metal offered, headless"`、`PG106AccelDisplay=No`、`flips=0`；2 个 Metal 设备，默认 Intel；WindowServer 日志 `denied by list: no device for WindowServer`；桌面顺滑、Liquid Glass 回来。
+- MX350 的 Metal 计算正确但慢于 iGPU（8.46 vs 22.31 ms；12.78 vs 46.44 ms）——详见 docs/04 §8 / docs/07。
+- 当前 EFI 使用 `config.igpu-primary.template.plist` 的脱敏来源；allowlist 为 `config/nvmtl-allow.igpu-primary.txt`。iGPU 安全回退 `config.safe-igpu.plist` 仍保留。

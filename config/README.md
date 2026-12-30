@@ -1,16 +1,30 @@
 # config/ 文件说明
 
+## 方案 A —— 当前推荐：iGPU 主渲染 + MX350 headless Metal
+
 | 文件 | 用途 |
 |---|---|
-| `config.template.plist` | 本机 MX350 最终 OpenCore 配置（已脱敏：Serial/MLB/SystemUUID/ROM 为占位符） |
-| `config.safe-igpu.template.plist` | U 盘保留的 iGPU 安全回退配置模板（同样已脱敏） |
-| `boot-args.txt` | 最终实际生效的 boot-args |
-| `nvrm610.conf` | `/Library/GPUBundles/nvrm610.conf` 最终值 |
-| `nvmtl-allow.txt` | `/Library/GPUBundles/nvmtl-allow.txt` 最终值 |
-| `launchdaemons/com.mx350.sleepguard.plist` | 防睡眠守护（RunAtLoad + 每 300s `pmset -a disablesleep 1`） |
+| `config.igpu-primary.template.plist` | 方案 A 的 OpenCore 配置模板（已脱敏）。**iGPU 不能设 `class-code`**，没有 `disable-external-gpu`，不加载 `-wegnoegpu` |
+| `nvmtl-allow.igpu-primary.txt` | 方案 A 的 `/Library/GPUBundles/nvmtl-allow.txt`；顶部 deny `WindowServer`、Dock、SystemUIServer、iconservicesagent 等系统 UI，只让应用用 MX350 |
+| `boot-args.igpu-primary.txt` | 方案 A boot-args（含 `-ppost pga_pcie3=1 pg106accel_display=0 -nmintelfboff`，**没有** `pga_panel` / `pga_stage`） |
+
+## 方案 B —— 历史：MX350 接管内屏（不推荐日常使用）
+
+| 文件 | 用途 |
+|---|---|
+| `config.template.plist` | 方案 B OpenCore 配置模板（已脱敏；iGPU 有 `class-code 00800500`） |
+| `nvmtl-allow.txt` | 方案 B 的 allowlist（WindowServer 允许用 NVMTL） |
+| `boot-args.mx350-primary.txt` | 方案 B boots-args（含 `pga_panel=1 pga_stage=3`） |
+
+## 共用 / 回退
+
+| 文件 | 用途 |
+|---|---|
+| `config.safe-igpu.template.plist` | iGPU 安全回退模板：`-wegnoegpu -nmintelfboff`、`SSDT-Disable-DGPU=True`、不加载 PascalGPU |
+| `nvrm610.conf` | `/Library/GPUBundles/nvrm610.conf` 的值（两方案共用） |
+| `launchdaemons/com.mx350.sleepguard.plist` | 防睡眠守护（每 300s `pmset -a disablesleep 1`） |
 | `launchdaemons/com.mx350.lockwallpaper-guard.plist` | 把 4K 锁屏快照降回 1080p 的守护 |
-| `usr_local_sbin/mx350-lockwallpaper-guard.sh` | 上面守护调用的脚本 |
+| `usr_local_sbin/mx350-lockwallpaper-guard.sh` | 上项守护的脚本 |
 
-**配置模板不是即插即用**：先把你的 SMBIOS 的 `SystemSerialNumber/MLB/SystemUUID/ROM` 用 GenSMBIOS 生成/填好，再 `ocvalidate` 检查；`SystemProductName` 保持 `MacBookPro16,1`。`config.safe-igpu.template.plist` 中的 boot-args 有 `-wegnoegpu`，且不加载 PascalGPU，仅用于从 U 盘启动 iGPU 恢复。
-
-所有文件复制到 `/Library/...` 前请对照 docs/02 确认路径与权限(root:wheel)。
+> ⚠️ 模板不是即插即用：`PlatformInfo → Generic` 的 `SystemSerialNumber / MLB / SystemUUID / ROM` 必须用 GenSMBIOS 重新生成，`SystemProductName = MacBookPro16,1`，再 `ocvalidate`。
+> ⚠️ 不要把 A、B 的配置混用。A 的 `class-code` 必须删掉、WindowServer 必须被 allowlist deny，否则会出现“卡+玻璃消失”或登录崩溃循环。详见 [../docs/07-two-solutions.md](../docs/07-two-solutions.md)。

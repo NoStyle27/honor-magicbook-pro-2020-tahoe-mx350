@@ -5,7 +5,7 @@ echo "== system"
 sw_vers
 echo
 echo "== loaded kexts"
-kmutil showloaded 2>/dev/null | grep -E 'org.mx350.pascalgpu|NMIntelFB|PG106Accel' || echo "MISSING!"
+kmutil showloaded 2>/dev/null | grep -E 'org.mx350.pascalgpu|NMIntelFB|PG106Accel|AppleIntelCFLGraphicsFramebuffer' || echo "MISSING!"
 echo
 echo "== PG106Accel"
 ioreg -r -c PG106Accel -d 1 -w0 2>/dev/null | grep -E 'PG106Accel(Display|State|FBVerdict|PollState|Mode)|"MetalPluginName"' | cut -c1-300 || true

@@ -1,4 +1,4 @@
-name: publish-v1.1-assets
+name: publish-v1.2-assets
 
 on:
   push:
@@ -12,21 +12,38 @@ permissions:
   contents: write
 
 jobs:
-  upload-assets:
+  publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Verify download checksums
         run: cd dist && sha256sum -c SHA256SUMS.txt
-      - name: Upload bundles to the v1.1 release
+      - name: Build one-file deploy asset (runtime + full OpenCore EFI)
+        run: |
+          ALL="$RUNNER_TEMP/mx350-all-in-one"
+          mkdir -p "$ALL"
+          tar -xzf dist/mx350-tahoe-runtime-v1.2.tar.gz -C "$ALL"
+          tar -xzf dist/mx350-tahoe-efi-v1.2.tar.gz -C "$ALL"
+          cp dist/README-all-in-one.md "$ALL/README-FIRST.md"
+          COPYFILE_DISABLE=1 tar -czf dist/mx350-tahoe-all-in-one-v1.2.tar.gz -C "$ALL" mx350-tahoe-runtime-v1.2 mx350-tahoe-efi-v1.2 README-FIRST.md
+          (cd dist && sha256sum mx350-tahoe-all-in-one-v1.2.tar.gz > SHA256SUMS-all-in-one.txt)
+          ls -lh dist/mx350-tahoe-all-in-one-v1.2.tar.gz
+      - name: Create/update v1.2 release and upload assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v1.1 --repo "$GITHUB_REPOSITORY" >/dev/null
-          gh release upload v1.1 \
-            dist/mx350-tahoe-runtime-v1.0.tar.gz \
-            dist/mx350-tahoe-efi-v1.0.tar.gz \
-            dist/mx350-tahoe-source-v1.0.tar.gz \
+          if gh release view v1.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit v1.2 --repo "$GITHUB_REPOSITORY" --notes-file docs/08-release-notes-v1.2.md
+          else
+            gh release create v1.2 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "v1.2 — 两种方案：iGPU 主渲染 + MX350 headless / MX350 接管内屏" \
+              --notes-file docs/08-release-notes-v1.2.md
+          fi
+          gh release upload v1.2 --clobber --repo "$GITHUB_REPOSITORY" \
+            dist/mx350-tahoe-runtime-v1.2.tar.gz \
+            dist/mx350-tahoe-efi-v1.2.tar.gz \
+            dist/mx350-tahoe-source-v1.2.tar.gz \
             dist/SHA256SUMS.txt \
-            --clobber --repo "$GITHUB_REPOSITORY"
-          gh release view v1.1 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+            dist/mx350-tahoe-all-in-one-v1.2.tar.gz \
+            dist/SHA256SUMS-all-in-one.txt
+          gh release view v1.2 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'

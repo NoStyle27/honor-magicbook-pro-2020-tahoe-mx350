@@ -6,13 +6,17 @@
 
 ## ⬇️ 直接下载（已打包）
 
-**GitHub Release v1.1（Assets 里有以下四个文件）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.1>**
+**GitHub Release v1.2（所有文件都在这一页）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>**
+
+> 🚀 **只想下载一个文件**：用 CI 合并的 [`mx350-tahoe-all-in-one-v1.2.tar.gz`](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/download/v1.2/mx350-tahoe-all-in-one-v1.2.tar.gz)（约 133 MB）。解压后同时得到 **runtime** 和 **完整 OpenCore EFI**，不用去别处找 kext、工具或 EFI。
+>
+> ⚠️ 唯一不能打包的是 **NVIDIA 580.196.11 固件 `fw580`**（许可原因），需按 docs/02 从合法来源放入 `/usr/local/share/pascalgpu/fw580`；其余都在这一个 Release 里。
 
 | 下载 | 大小 | 内容 |
 |---|---:|---|
-| [mx350-tahoe-runtime-v1.0.tar.gz](dist/mx350-tahoe-runtime-v1.0.tar.gz) | 66 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、6 个 LaunchDaemon、文档与安装脚本 |
-| [mx350-tahoe-efi-v1.0.tar.gz](dist/mx350-tahoe-efi-v1.0.tar.gz) | 74 MB | 同型号可用 `EFI/`（ACPI / Drivers / Kexts / Resources / OpenCore.efi）；**只有脱敏 config 模板，没有个人 SMBIOS** |
-| [mx350-tahoe-source-v1.0.tar.gz](dist/mx350-tahoe-source-v1.0.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、中文文档的完整快照（`.git`/`dist` 除外） |
+| [mx350-tahoe-runtime-v1.2.tar.gz](dist/mx350-tahoe-runtime-v1.2.tar.gz) | 66 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、6 个 LaunchDaemon、文档与安装脚本 |
+| [mx350-tahoe-efi-v1.2.tar.gz](dist/mx350-tahoe-efi-v1.2.tar.gz) | 74 MB | **完整 OpenCore EFI**：完整 `EFI/`（ACPI / Drivers / Kexts / Resources / Tools / OpenCore.efi）；只带脱敏 config 模板，不含个人 SMBIOS；这就是本机 EFI 的打包 |
+| [mx350-tahoe-source-v1.2.tar.gz](dist/mx350-tahoe-source-v1.2.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、中文文档的完整快照（`.git`/`dist` 除外） |
 | [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) | — | 下载后先 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` |
 
 > 固件不进包（遵守上游与 NVIDIA 许可）：需要按 docs/02 从合法的 Linux 固件/NVIDIA 580.196.11 提取 `fw580` 到 `/usr/local/share/pascalgpu/fw580`。  
@@ -30,45 +34,64 @@
 
 ---
 
-## 先看结论
+## 两种方案（先选这个）
 
-这台机器现在已经可以**日常使用**：
+| | **方案 A — 当前推荐、本机正在用** | **方案 B — 历史路线，不推荐日常用** |
+|---|---|---|
+| 内屏 | Apple 原生 `AppleIntelCFLGraphicsFramebuffer`，Metal 3 | `NMIntelFB` 接管 eDP |
+| WindowServer | **Intel UHD 630** | MX350（NVMTL → NVK） |
+| MX350 | **headless Metal 设备**（`PG106AccelDisplay=No`, `flips=0`） | 合成内屏 + CPU 拷贝到 RAM 扫描缓冲 |
+| 桌面 | iGPU 原生：顺滑、Liquid Glass 正常（用户确认） | 18–25 fps（Electron 有负载时）；仍不稳定 60 |
+| 稳定性 | 23:12 起 20 分钟无崩溃，登录正常 | 有 `pipeline: Vulkan is not up` 崩溃循环和 `waiting for PG106FB` 启动竞态 |
+| 怎么开 | `config/config.igpu-primary.template.plist` + `config/nvmtl-allow.igpu-primary.txt` | `config/config.template.plist` + `config/nvmtl-allow.txt` |
 
-- ✅ MX350 通过 `PascalGPU` + `NVMTLDriver`（Metal→Vulkan→NVK）参与系统合成，内屏由 Intel Gen9 显示引擎扫描输出
-- ✅ 1920×1080；有硬件光标、亮度控制、亮度键
-- ✅ 16.1″ 屏幕物理尺寸识别正确（356 × 200 mm）
-- ✅ 电池、Wi‑Fi、蓝牙、内建音频输出、触控板/键盘正常
-- ✅ 锁屏/登录窗颜色正常（`l10r` 10-bit → 8-bit 转换已修正）
-- ✅ 无声卡爆音、无 GPU fault、无掉帧计数
+> **方案 A 是“不破坏 iGPU 60fps 与稳定性”前提下目前的最优可用解。**
+> 它不是把独显压到 100%：`MTLCreateSystemDefaultDevice()` 仍是 Intel，只有支持 `MTLCopyAllDevices()` 的应用才能选 MX350。
+> 我们同一 Metal kernel 实测 MX350 还比 iGPU 慢 2.6–3.6 倍（见 docs/07）；所以**不要为了用而用**。
 
-**仍然存在的限制**（务必看 [docs/04-performance.md](docs/04-performance.md)）：
+### 方案 A 当前状态（2026-12-30 23:16）
 
-- ⛔ **S3 睡眠/唤醒还没有修好**。当前必须保持 `SleepDisabled=1`，不要手动点“睡眠”或合盖睡眠。
-- ⛔ **内建麦克风、摄像头不可用**（设备能枚举、被系统识别，但实际采集不工作）。用户明确不需要此功能，所以没有修，也不要把它当“已验证正常”。
-- ⚠️ 桌面合成在 DSH Desktop/Electron 有负载时约 **18–25 fps @ 1080p**；暂停 Electron 后轻量窗口 CA 动画可到 **40–79 fps（平均约 53）**，`ram_wait` 约 12 ms，**但仍不能稳定 60**；全屏内容更低。独显的 2D 桌面反而比 iGPU 慢是结构性的（见 [docs/04 §7](docs/04-performance.md#7-为什么-igpu-流畅换了-mx350-反而掉帧)）。
-- ⚠️ MX350 的 NVDEC/NVENC 在硅片上被熔断（0 个物理引擎），视频解码由 CPU 完成。
-- ⚠️ 锁屏动态航拍壁纸会触发 NVMTL 的 MPS Lanczos/imageblock 翻译限制；需要把锁屏 `Idle` 壁纸换成静态 1080p 图（本仓库带脚本）。
-- ⚠️ 仅验证于 macOS 26.7.3 (25G342)。系统更新可能改变驱动 ABI，**不要盲目升级**。
+- ✅ iGPU：`AppleIntelCFLGraphicsFramebuffer 24.0.5` + `AppleIntelKBLGraphics`，Metal 3，1920×1080；WindowServer 约 20% CPU，玻璃/动画已恢复
+- ✅ WindowServer 被 allowlist 明确 deny：`NVMTLDriver: denied by list: no device for WindowServer`
+- ✅ `PG106AccelState = "Metal offered, headless"`、`PG106AccelDisplay=No`、`PG106AccelMode = headless (pg106accel_display=0)`、`flips=0`
+- ✅ `MTLCopyAllDevices()`：Intel UHD 630（默认）+ MX350 (PascalGPU) (NVMTL over … NVK GP107)
+- ✅ 在 MX350 上跑通 4M/8M 元素 Metal 计算并校验结果（设备真的被调用）；同时发现其耗时是 iGPU 的 2.6–3.6 倍
+- ✅ 电池、Wi‑Fi、蓝牙、内建音频输出、触控板/键盘；锁屏/登录窗颜色正常（l10r 修复保留）
+- ⛔ S3 睡眠/唤醒仍未修：保持 `SleepDisabled=1`，不要手动睡眠或合盖
+- ⛔ 内建麦克风、摄像头不可用（设备可枚举，采集不工作；用户明确不需要修）
+- ⛔ MX350 NVDEC/NVENC 在硅片上是 0 个物理引擎；硬件视频解码只能用 CPU
+- ⚠️ 目前没有普通应用在后台自动用 MX350；需要 app 显式选择（详见 [docs/07-two-solutions.md](docs/07-two-solutions.md)）
+
+### 方案 B（历史，不建议）
+
+MX350 通过 `PascalGPU` + `NVMTLDriver`（Metal→Vulkan→NVK）参与系统合成，内屏由 Intel 显示引擎扫描输出，但每帧有 `ram_wait`（12–39ms）+ CPU copy 3.4ms：
+
+- ✅ 1920×1080；有硬件光标、亮度控制、亮度键；16.1″ 屏幕尺寸正确
+- ✅ 锁屏 l10r 颜色、EDID、亮度探针等修复都是在这个方案里验证的
+- ⚠️ 桌面合成 18–25 fps（DSH/Electron 有负载时）；暂停 Electron 的轻量动画平均 ~53 fps；不是稳定 60
+- ⚠️ 锁屏动态航拍壁纸需换成静态 1080p 图（本仓库带脚本）
+- ⛔ 曾多次出现 WindowServer `COREANIMATION: pipeline: Vulkan is not up in this process` → `CoreDisplay` 断言崩溃循环
+- ⛔ 启动竞态：`PG106Accel` 错过 `NMIntelFB` publish → `waiting for PG106FB`，`PS-pmu580-ready` 永不出现；曾导致整机必须强制重启
+- 仅建议作为实验/对照；先读 [docs/07-two-solutions.md](docs/07-two-solutions.md)
 
 ---
 
-## 本机最终状态（2026-12-30）
+## 本机最终状态（2026-12-30 23:16，方案 A）
 
 | 项目 | 值 |
 |---|---|
 | 系统 | macOS 26.7.3 (25G342)，x86_64 |
-| CPU | Intel Core i5-10210U（4C8T，实测约 2.43 GHz，CPU_Speed_Limit=100） |
-| 内存 | 16 GB |
-| 核显 | Intel UHD 630（`ig-platform-id 0x3e9b0009`，`class-code 0x00800500`，作为显示桥） |
-| 独显 | NVIDIA GeForce MX350 `10de:1c94`，2 GB GDDR5，PCIe Gen3 x4 |
-| 内屏 | 16.1″ eDP，1920×1080，内建 |
+| CPU / 内存 | i5-10210U（4C8T，约 2.43 GHz）/ 16 GB |
+| 内屏 | 16.1″ eDP 1920×1080，AppleIntelCFLGraphicsFramebuffer + Metal 3 |
+| 独显 | NVIDIA MX350 `10de:1c94`，2 GB GDDR5，PCIe Gen3 x4；**headless Metal accelerator** |
 | 引导 | OpenCore 1.0.8，SMBIOS `MacBookPro16,1` |
-| 本地 NMIntelFB | 0.2.8 → UUID `58BF6ABA-BD95-34FD-8006-ADBF1BDDF829`，sha256 `c64bae64…` |
-| 本地 PG106Accel | 0.3.3 → UUID `8175832A-8557-30E7-8AAF-E42AE0A19822`，sha256 `bac49aa2…` |
-| 上游 PascalGPU | 0.46.3-v7.1.3 → UUID `F38F3252-D7E0-37E5-ABAF-64A59330FDEB` |
-| AuxKC | sha256 `1e5ed15e…`（NMIntelFB 0.2.8 + PG106Accel 0.3.3 + HighPointIOP/RR + AppleMobileDevice） |
-| GPU 时钟 | MCLK 2502 MHz，NAFLL 锁 1442.812 MHz，Vcore 800 mV，温度约 62 ℃ |
-| 睡眠 | `SleepDisabled=1`，`sleep 0`，`displaysleep 0` |
+| 当前 config | `config.igpu-primary.template.plist`（已脱敏）；实际文件在 EFI |
+| boot-args | `… -nmintelfboff pg106accel_display=0`（完整见 `config/boot-args.igpu-primary.txt`） |
+| PG106Accel | 0.3.3 / UUID `8175832A-…` / `PG106AccelState="Metal offered, headless"` / Display No / flips 0 |
+| PascalGPU | 0.46.3-v7.1.3 / UUID `F38F3252-…` |
+| NMIntelFB | 0.2.8 / UUID `58BF6ABA-…`（kext 在 AuxKC；方案 A 不接管 iGPU 显示） |
+| 已验证的 Metal 设备 | 2：Intel UHD 630（默认，lowPower）+ NVIDIA MX350（NVMTL over NVML…NVK GP107） |
+| 睡眠 | 保持 `SleepDisabled=1` |
 
 ---
 
@@ -85,14 +108,18 @@ LICENSE                       GPL-3.0（与上游一致）
 dist/                         可直接下载的 runtime / EFI / source 打包 + SHA256SUMS
 docs/
   01-system-overview.md       硬件/软件清单、什么是“本机最终状态”
-  02-install-guide.md         从 iGPU 基线到 MX350 Metal 的完整步骤
+  02-install-guide.md         安装步骤（主要描述方案 B；方案 A 见 07）
   03-troubleshooting.md       黑屏/不配对/锁屏色偏/睡眠等排错与救砖
-  04-performance.md           实测 FPS、相对 Windows 的估算、还能优化什么
+  04-performance.md           实测 FPS、iGPU/headless MX350 基准、还能优化什么
   05-sources-and-versions.md  版本、校验和、上游 commit/issue 索引
   06-changelog.md             本次从 10-15 fps 走过来时的关键提交记录
+  07-two-solutions.md         ⭐ 两个方案的差异、切换与当前推荐（先看）
 config/
-  config.template.plist       已脱敏的 OpenCore 配置模板（序列号等必须自己生成）
-  boot-args.txt               最终 boot-args
+  config.igpu-primary.template.plist  方案 A（推荐）脱敏配置模板
+  config.template.plist       方案 B（历史）脱敏配置模板
+  nvmtl-allow.igpu-primary.txt  方案 A 的 allowlist（deny WindowServer 等 UI）
+  boot-args.igpu-primary.txt  方案 A boot-args
+  boot-args.mx350-primary.txt 方案 B boot-args
   nvrm610.conf / nvmtl-allow.txt
   launchdaemons/              sleepguard、lockwallpaper-guard 两个 LaunchDaemon
   usr_local_sbin/mx350-lockwallpaper-guard.sh
@@ -133,10 +160,10 @@ scripts/
 > ⚠️ 仅适用于 **相同的 HONOR MagicBook Pro 2020 HBB-WX9 / i5-10210U / MX350 10de:1c94 / 1920×1080 eDP**。其它型号、其它屏幕（2K/4K/16:10）需要重新计算物理尺寸和 EDID，直接套用可能黑屏。
 
 1. 先按 OpenCore 的标准流程装好一台 **只走 UHD 630 的 iGPU 安全基线**，并准备一个能进 iGPU 系统的 U 盘 EFI 备份。不要跳过这一步。
-2. 下载上面 `dist/` 的 **runtime** 和 **EFI** 包，先用 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` 校验；按 docs/02 从合法来源准备 NVIDIA 固件 `fw580`（包内不含）。
+2. 下载同一个 Release 里的 **runtime** 和 **完整 OpenCore EFI** 包（本仓库 `dist/` 同内容），先用 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` 校验；按 docs/02 从合法来源准备 NVIDIA 固件 `fw580`（包内不含）。
 3. 解压 runtime 包，运行 `sudo bash scripts/install-runtime.sh`（已含编译好的 NMIntelFB/PG106Accel；想自己编译再用 `patches/` 与 `build-from-source.sh`）。EFI 包用 `sudo bash scripts/install-efi.sh /Volumes/EFI` 或手动部署。
-4. 用 `config/config.template.plist` 合并你自己的 OpenCore 配置（**必须重新生成 SMBIOS 序列号**）。
-5. 部署、重建 AuxKC、重启，然后运行 `scripts/verify-state.sh` 检查。
+4. **方案 A（推荐）**：用 `config/config.igpu-primary.template.plist`，去掉 iGPU 的 `class-code`、移除 `disable-external-gpu` 与 `-wegnoegpu`，按 `config/boot-args.igpu-primary.txt` 设置，并用 `config/nvmtl-allow.igpu-primary.txt` 覆盖 `/Library/GPUBundles/nvmtl-allow.txt`。加自己的 SMBIOS 后写回 `config.plist`。方案 B 的历史配置/开关见 docs/07。
+5. 部署、重建 AuxKC、重启，然后运行 `scripts/verify-state.sh` 检查；方案 A 应看到 `PG106AccelState=Metal offered, headless`、`PG106AccelDisplay=No`、iGPU 为 AppleIntelCFLGraphicsFramebuffer。
 6. 如遇任何问题：F12 从 U 盘的安全 iGPU EFI 进入，再按 [docs/03-troubleshooting.md](docs/03-troubleshooting.md) 回退。
 
 **NVIDIA 固件、Apple 系统文件不在仓库里**；`docs/05-sources-and-versions.md` 记录了所有上游来源与版本，`dist/README.md` 说明每个压缩包怎么用。
@@ -145,7 +172,8 @@ scripts/
 
 ## 性能一句话
 
-**同硬件在 macOS 下，CPU 性能基本与 Windows 持平；GPU 原始 Pascal 算力仍然存在，但显示路径是 Metal-over-Vulkan 合成 + CPU 拷贝 + 每帧约 12–39 ms 的等待（视负载），所以 2D 桌面合成明显慢于 iGPU 直连。DSH Desktop / Electron 有负载时只有 18–25 fps；暂停 Electron 后轻量窗口动画约 40–79 fps（平均约 53，`ram_wait` 12 ms），**仍不能稳定 60**。iGPU 模式下是原生直连、60 顺滑。** 完整数据、为什么会这样、还能怎么接近 60，见 [docs/04-performance.md](docs/04-performance.md)。
+- **方案 A（当前）**：桌面仍由 iGPU 原生 Metal 渲染，体感恢复顺畅、Liquid Glass 正常；MX350 作为 headless Metal 设备可被应用选择，但同一简单 Metal kernel 实测 iGPU 8.46ms vs MX350 22.31ms（16×FMA），2M×512 次 FMA 是 12.78 vs 46.44ms —— **当前 MX350 不适合当通用加速器**。
+- **方案 B（历史）**：MX350 接管内屏，桌面 18–25 fps（DSH/Electron 负载时），暂停 Electron 的轻量动画平均 ~53fps，`ram_wait` 12–39ms；并出现过 WindowServer/CoreDisplay 崩溃循环和启动竞态。详细数据见 [docs/04-performance.md](docs/04-performance.md)。
 
 ---
 

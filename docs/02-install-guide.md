@@ -1,5 +1,7 @@
 # 02 · 安装指南（同型号）
 
+> **先选方案**：当前推荐 **方案 A（iGPU 主 + MX350 headless）**，见 [07-two-solutions.md](07-two-solutions.md)。本页主要描述历史 **方案 B（MX350 接管内屏）** 的安装；runtime/固件步骤两者相同，但方案 A 的 config / allowlist / boot-args 不同（见 docs/07）。
+
 > 仅针对 **HONOR MagicBook Pro 2020 HBB-WX9 / i5-10210U / MX350 10de:1c94 / 1920×1080 16.1″**。
 > 请先通读全文，准备好 U 盘 iGPU 安全 EFI 和完整备份，再动手。
 
@@ -12,19 +14,20 @@
 
 ## 0.5 最省事：直接用本仓库 dist 分发包
 
-GitHub Release v1.1（<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.1>）的 Assets 与 `dist/` 里有 `mx350-tahoe-runtime-v1.0.tar.gz`、`mx350-tahoe-efi-v1.0.tar.gz`、`mx350-tahoe-source-v1.0.tar.gz`、`SHA256SUMS.txt`。这些是本机验证过的完整文件集，
-不用自己追上游 release 拼装。先 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` 校验，然后：
+> 🚀 **只下载一个文件**：Release 里的 `mx350-tahoe-all-in-one-v1.2.tar.gz`（约 133 MB）由 CI 合并了 runtime + **完整 OpenCore EFI** + docs/config，解压后两个目录都在。除了 NVIDIA `fw580` 固件（许可原因必须自行准备），不需要再去别处找文件。
+
+GitHub Release v1.2（<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>）的 Assets 与 `dist/` 里有 `mx350-tahoe-runtime-v1.2.tar.gz`、`mx350-tahoe-efi-v1.2.tar.gz`（**完整 OpenCore EFI，含 ACPI/Drivers/Kexts/Tools/OpenCore.efi**）、`mx350-tahoe-source-v1.2.tar.gz`、`SHA256SUMS.txt`。这些是本机验证过的完整文件集，
+不用自己追上游 release 拼装。**唯一不随包分发的是 NVIDIA `fw580` 固件（许可原因）**——请自己从合法来源准备；除此之外不再需要到别处找 kext、EFI 或工具。先 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` 校验，然后：
 
 ```bash
-tar -xzf dist/mx350-tahoe-runtime-v1.0.tar.gz
-tar -xzf dist/mx350-tahoe-efi-v1.0.tar.gz
-bash mx350-tahoe-runtime-v1.0/scripts/preflight.sh
-sudo bash mx350-tahoe-runtime-v1.0/scripts/install-runtime.sh   # 拷 GPUBundles/kext/tools，重建 AuxKC
-sudo bash mx350-tahoe-efi-v1.0/scripts/install-efi.sh /Volumes/EFI  # 不动你现有 config.plist
+tar -xzf dist/mx350-tahoe-runtime-v1.2.tar.gz
+tar -xzf dist/mx350-tahoe-efi-v1.2.tar.gz
+bash mx350-tahoe-runtime-v1.2/scripts/preflight.sh
+sudo bash mx350-tahoe-runtime-v1.2/scripts/install-runtime.sh   # 拷 GPUBundles/kext/tools，重建 AuxKC
+sudo bash mx350-tahoe-efi-v1.2/scripts/install-efi.sh /Volumes/EFI  # 不动你现有 config.plist
 ```
 
-然后把 `mx350-tahoe-efi-v1.0/EFI/OC/config.template.plist`（或你自己的 iGPU 基线）填上自己生成的 SMBIOS，
-变成 `config.plist` 并 `ocvalidate`。**runtime 包不含 NVIDIA 固件**，仍需按下面/上游说明提供 `fw580`。
+然后再看 [07-two-solutions.md](07-two-solutions.md) 选方案：当前推荐 **方案 A**，用 `EFI/OC/config.igpu-primary.template.plist` 并从仓库/包内 `config/nvmtl-allow.igpu-primary.txt` 抄到 `/Library/GPUBundles/nvmtl-allow.txt`（此时必须先删 iGPU 的 `class-code`）。只有在做历史方案 B 实验时才用 `config.template.plist`。填上自己生成的 SMBIOS，保存为 `config.plist` 并 `ocvalidate`。**runtime 包不含 NVIDIA 固件**，仍需按下面/上游说明提供 `fw580`。
 安装脚本会备份到 `/Users/Shared/mx350-*-backup-*`。如果硬件不对，`preflight.sh` 会 FAIL，请停止。
 
 **AI agent 请先读 [AGENTS.md](../AGENTS.md)**；这里面有不可违反的约束、逐步执行顺序和验收表。

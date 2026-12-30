@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the runtime payload from dist/mx350-tahoe-runtime-v1.0.tar.gz (same directory layout).
+# Install the runtime payload from dist/mx350-tahoe-runtime-v1.2.tar.gz (same directory layout).
 # Run: sudo bash scripts/install-runtime.sh
 # It installs: /Library/GPUBundles, two /Library/Extensions kexts, /usr/local tools,
 #              /Library/LaunchDaemons plists; then rebuilds AuxKC.
@@ -44,4 +44,4 @@ rm -f /tmp/AuxKC.local
 for s in org.mx350.vulkan-prepare org.mx350.pmu580-nafll org.mx350.ram-scanout com.mx350.boot-brightness com.mx350.sleepguard com.mx350.lockwallpaper-guard; do
   launchctl enable system/$s 2>/dev/null || true
 done
-echo '运行时装好，AuxKC 已重建。接着把 EFI 包按 docs/02 放进内置盘 EFI（生成自己的 SMBIOS），再重启。'
+echo '运行时装好，AuxKC 已重建。接着把 EFI（完整 OpenCore）包按 docs/07 选方案放进内置盘 EFI（生成自己的 SMBIOS），再重启。'

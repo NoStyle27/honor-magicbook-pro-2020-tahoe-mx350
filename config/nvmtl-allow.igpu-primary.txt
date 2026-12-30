@@ -1,0 +1,78 @@
+# MX350 Metal process policy (V6.5.1: Path-aware allowlist, first-match-wins)
+# -name / -/path  explicitly deny (takes precedence over path rules below)
+# /Applications/  auto-allow all user apps & their Helper/Renderer/GPU sub-processes
+# /System & /usr  restricted to verified core macOS processes only (no boot daemon races)
+
+# 1) Explicit denylist
+-WindowServer
+-Dock
+-SystemUIServer
+-iconservicesagent
+-WallpaperAgent
+-WallpaperAerialsExtension
+-WallpaperImageExtension
+-WallpaperVideoExtension
+-replayd
+-screencaptureui
+-loginwindow
+-SecurityAgent
+-authd
+-authorizationhost
+-CoreLocationAgent
+-WindowManager
+-ControlCenter
+-NotificationCenter
+-Spotlight
+-QuickLookUIService
+-universalaccessd
+-photoanalysisd
+-mediaanalysisd
+-/Applications/Antigravity.app/
+# Exclude heavy 2D chat/IM/input apps from 2 GB MX350 VRAM & 256 MB BAR1 (keep GPU for WindowServer, Safari, Maps, 3D/video)
+-/Applications/Google Chrome.app/
+-/Applications/QQ.app/
+-/Applications/WeChat.app/
+-/Applications/企业微信.app/
+-/Library/Input Methods/WeType.app/
+-QQEXDOC
+-QQEXDOC Helper
+-QQEXDOC Helper (Renderer)
+-WeChatAppEx
+-WeChatAppEx Helper
+-WeChatAppEx Helper (GPU)
+-WeType
+-AEMonitor
+
+# 2) Verified core macOS system processes & CLI test tools
+WindowServer
+Dock
+SystemUIServer
+Safari
+com.apple.WebKit.GPU
+Terminal
+Activity Monitor
+Preview
+Maps
+QuickTime Player
+System Settings
+System Information
+AboutExtension
+iconservicesagent
+replayd
+screencaptureui
+WallpaperAgent
+WallpaperAerialsExtension
+WallpaperImageExtension
+WallpaperVideoExtension
+listmetal
+listmetal2
+default_metal
+default_compute
+metal_compute_test
+metal_render_test
+metal_window_test
+mtlprobe
+
+# 3) Auto-allow all user applications (App Store, Flutter, Electron/Chromium, IDEs, browsers)
+/Applications/
+~/Applications/

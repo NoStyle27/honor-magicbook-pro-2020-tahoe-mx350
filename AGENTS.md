@@ -2,6 +2,8 @@
 
 > **推荐用法**：把本仓库 URL 塞给你使用的 coding agent，让它先读本文件，再读 `README.md`、`docs/02-install-guide.md` 和你自己的机器信息。  
 > 这不是“双击安装”的发行版：它会改 macOS 内核集合、`/Library/Extensions`、EFI。没有 iGPU 安全 U 盘回退时，**停止**。
+>
+> **2026-12-30 23:16 起：当前推荐方案 A（iGPU 主 + MX350 headless）。先读 `docs/07-two-solutions.md`，不要默认用方案 B。**
 
 ## 给用户复制的一句话
 
@@ -28,9 +30,9 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 ## 安装路径（一个 agent 的执行顺序）
 
 1. **下载并校验** `dist/` 下的三个归档（见 `agent-manifest.json` / `dist/SHA256SUMS.txt`）：
-   - `mx350-tahoe-runtime-v1.0.tar.gz` — `/Library/GPUBundles`、NMIntelFB/PG106Accel、`/usr/local` 工具、LaunchDaemons
-   - `mx350-tahoe-efi-v1.0.tar.gz` — `EFI/`（已删除个人 SMBIOS 配置，只有模板）
-   - `mx350-tahoe-source-v1.0.tar.gz` — 源码快照（GitHub 本身也有 tarball/zip）
+   - `mx350-tahoe-runtime-v1.2.tar.gz` — `/Library/GPUBundles`、NMIntelFB/PG106Accel、`/usr/local` 工具、LaunchDaemons
+   - `mx350-tahoe-efi-v1.2.tar.gz` — `EFI/`（已删除个人 SMBIOS 配置，只有模板）
+   - `mx350-tahoe-source-v1.2.tar.gz` — 源码快照（GitHub 本身也有 tarball/zip）
    用 `shasum -a 256` 对照 `dist/SHA256SUMS.txt`；校验失败不要解压。
 2. **NVIDIA 固件不在分发包里**（许可）。按 `docs/02-install-guide.md` 与上游说明，用户自行提供
    `linux-firmware` / NVIDIA 580.196.11 的 `fw580` 到 `/usr/local/share/pascalgpu/fw580`。
@@ -38,14 +40,19 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 3. 分别解压 runtime / EFI 到临时目录，执行：
    - `sudo bash scripts/install-runtime.sh`（重建 AuxKC）
    - `sudo bash scripts/install-efi.sh /Volumes/EFI`（复制 EFI 文件，**不动**你现有的 `config.plist`）
-4. **配置 OpenCore**：用 `config/config.template.plist` 和 `config/config.safe-igpu.template.plist`；
-   `PlatformInfo → Generic` 的 `SystemSerialNumber / MLB / SystemUUID / ROM` 必须用 GenSMBIOS **重新生成**；
-   `SystemProductName = MacBookPro16,1`。复制模板不能直接套用。`SSDT-Disable-DGPU.aml` 必须为 false，
-   `Kernel → Add → PascalGPU.kext` 必须为 true。改完 `ocvalidate`。
-5. 重启前读一遍 `docs/03-troubleshooting.md` 的回退路径。重启后：
+4. **选方案并配置 OpenCore**（先读 docs/07）：
+   - **方案 A（当前推荐）**：`config/config.igpu-primary.template.plist` + `config/nvmtl-allow.igpu-primary.txt`
+     → `/Library/GPUBundles/nvmtl-allow.txt`，boot-args 见 `config/boot-args.igpu-primary.txt`
+     （`-ppost pga_pcie3=1 pg106accel_display=0 -nmintelfboff`，**没有** pga_panel/pga_stage）。
+     **必须删掉 iGPU 的 `class-code`**（否则 AppleIntel framebuffer 不 keep attach → 软件合成、玻璃消失）；
+     移除 iGPU `disable-external-gpu`、不要 `-wegnoegpu`；`SSDT-Disable-DGPU=false`、PascalGPU=true。
+   - **方案 B（历史）**：`config/config.template.plist` + `config/nvmtl-allow.txt`；需要 `pga_panel=1 pga_stage=3`、iGPU class-code 00800500。不要与 A 的配置文件混用。
+   两个方案的 `PlatformInfo → Generic` 的 `SystemSerialNumber / MLB / SystemUUID / ROM` 都必须用 GenSMBIOS 重新生成；`SystemProductName = MacBookPro16,1`；改完 `ocvalidate`。
+5. 重启前读一遍 `docs/03-troubleshooting.md`。重启后：
    - `bash scripts/verify-state.sh`
-   - `kmutil showloaded | grep -E 'NMIntelFB|PG106Accel'` 应为 UUID `58BF6ABA…` / `8175832A…`
-   - `ioreg -r -c PG106Accel -d 1 -w0 | grep PG106AccelDisplay` 应为 `Yes`
+   - `kmutil showloaded | grep -E 'AppleIntelCFLGraphicsFramebuffer|PG106Accel'` 应都在
+   - 方案 A：`PG106AccelState = "Metal offered, headless"`、`PG106AccelDisplay = No`、`flips = 0`；
+     方案 B：`PG106AccelDisplay = Yes`、flips 增长
    - `sysctl -n debug.nmintelfb_ram` 应为 `3`；`pmset -g | grep SleepDisabled` 应为 `1`
 6. 若任何一步失败：按 docs/03 用 U 盘 iGPU EFI 启动 → 恢复备份 → 从 iGPU 进入并汇报现场。
    **不要**反复试错重启，不要启用睡眠。
@@ -56,9 +63,9 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 - **不要**打开 S3 睡眠/合盖睡眠，不要关掉 `sleepguard`，不要让 `SleepDisabled` 变回 0。当前会黑屏/panic。
 - **不要**把 `SleepDisabled`、SIP (csr-active-config=0x0A43)、SMBIOS 序列号、个人 `config.plist` 上传到仓库/issue。
 - **不要**把 NVIDIA 固件、Apple 系统二进制或未知来源的 EFI 加进仓库。
-- **不要**把“能到 60 fps”当保证：实测 18–25 fps（有 DSH/Electron 负载），暂停 Electron 的轻量动画平均约 53，
-  iGPU 直连才是 60。`docs/04-performance.md` 是口径。
+- **不要把方案 B 的“能到 60 fps”当保证**：实测 18–25 fps（有 DSH/Electron 负载）；方案 A 是 iGPU 原生桌面，保持 60。`docs/04-performance.md` 是口径。
 - **不要**用 `renice`/nice 或 `debug.nmintelfb_ram=2` 当加速：已试过无益，保持 `debug.nmintelfb_ram=3`。
+- **方案 A 不要给 iGPU 设 `class-code`；`nvmtl-allow` 必须 deny `WindowServer`（以及 Dock/SystemUIServer/iconservicesagent 等系统 UI），否则 WindowServer 用 headless NVMTL 会崩。**
 - **不要**覆盖用户 SMBIOS；不要替用户提交私密数据。
 
 ## 判定“成功”的事实（不要再凭感觉）
@@ -69,7 +76,8 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 | `kmutil showloaded | grep NMIntelFB` | 0.2.8，UUID `58BF6ABA-BD95-34FD-8006-ADBF1BDDF829` |
 | `kmutil showloaded | grep PG106Accel` | 0.3.3，UUID `8175832A-8557-30E7-8AAF-E42AE0A19822` |
 | `kmutil showloaded | grep -i pascalgpu` | 0.46.3-v7.1.3，UUID `F38F3252-D7E0-37E5-ABAF-64A59330FDEB` |
-| `PG106AccelDisplay` | Yes；flips 增长；dropped/timeout 0；`PS-nv-fault-count=0` |
+| `PG106AccelDisplay` / State | **方案 A：No + `Metal offered, headless` + flips 0**；方案 B：Yes + flips 增长 |
+| iGPU framebuffer | 方案 A 必须有 `AppleIntelCFLGraphicsFramebuffer`（不是 `IONDRVFramebuffer` 软件）；Metal 设备 2 个，默认是 Intel |
 | `debug.nmintelfb_ram` | 3 |
 | EDID/尺寸 | 16.1″ (356×200 mm)；eDP 128B EDID |
 | brightness-probe | 100；`GetUserBrightness` 无 fail |
@@ -80,7 +88,8 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 
 - `README.md` — 总览与下载入口
 - `docs/01-system-overview.md` — 硬件/版本、已验证与未验证、boot-args、DeviceProperties
-- `docs/02-install-guide.md` — 安装手册（按它来）
+- `docs/02-install-guide.md` — 安装手册（含方案 B 历史细节）
+- `docs/07-two-solutions.md` — ⭐ 方案 A/B 对比、切换、真实基准（先看）
 - `docs/03-troubleshooting.md` — 排错 + U 盘 iGPU 回退
 - `docs/04-performance.md` — fps 实测、为什么会掉帧、60fps 的极限
 - `docs/05-sources-and-versions.md` / `CREDITS.md` — 上游、版本、作者（必须尊重）
