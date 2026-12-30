@@ -14,7 +14,7 @@
 **先校验再解压：**
 
 ```bash
-shasum -a 256 -c dist/SHA256SUMS.txt
+shasum -a 256 -c SHA256SUMS.txt
 ```
 
 ## 每个包里面是什么

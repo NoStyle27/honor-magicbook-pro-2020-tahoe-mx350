@@ -13,7 +13,7 @@
 | [mx350-tahoe-runtime-v1.0.tar.gz](dist/mx350-tahoe-runtime-v1.0.tar.gz) | 66 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、6 个 LaunchDaemon、文档与安装脚本 |
 | [mx350-tahoe-efi-v1.0.tar.gz](dist/mx350-tahoe-efi-v1.0.tar.gz) | 74 MB | 同型号可用 `EFI/`（ACPI / Drivers / Kexts / Resources / OpenCore.efi）；**只有脱敏 config 模板，没有个人 SMBIOS** |
 | [mx350-tahoe-source-v1.0.tar.gz](dist/mx350-tahoe-source-v1.0.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、中文文档的完整快照（`.git`/`dist` 除外） |
-| [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) | — | 下载后先 `shasum -a 256 -c dist/SHA256SUMS.txt` |
+| [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) | — | 下载后先 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` |
 
 > 固件不进包（遵守上游与 NVIDIA 许可）：需要按 docs/02 从合法的 Linux 固件/NVIDIA 580.196.11 提取 `fw580` 到 `/usr/local/share/pascalgpu/fw580`。  
 > 包内程序与文档的许可/版权仍属于各自作者；请保留 `LICENSE`、`THIRD_PARTY_LICENSES.md`、`CREDITS.md`。
@@ -133,7 +133,7 @@ scripts/
 > ⚠️ 仅适用于 **相同的 HONOR MagicBook Pro 2020 HBB-WX9 / i5-10210U / MX350 10de:1c94 / 1920×1080 eDP**。其它型号、其它屏幕（2K/4K/16:10）需要重新计算物理尺寸和 EDID，直接套用可能黑屏。
 
 1. 先按 OpenCore 的标准流程装好一台 **只走 UHD 630 的 iGPU 安全基线**，并准备一个能进 iGPU 系统的 U 盘 EFI 备份。不要跳过这一步。
-2. 下载上面 `dist/` 的 **runtime** 和 **EFI** 包，先用 `shasum -a 256 -c dist/SHA256SUMS.txt` 校验；按 docs/02 从合法来源准备 NVIDIA 固件 `fw580`（包内不含）。
+2. 下载上面 `dist/` 的 **runtime** 和 **EFI** 包，先用 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` 校验；按 docs/02 从合法来源准备 NVIDIA 固件 `fw580`（包内不含）。
 3. 解压 runtime 包，运行 `sudo bash scripts/install-runtime.sh`（已含编译好的 NMIntelFB/PG106Accel；想自己编译再用 `patches/` 与 `build-from-source.sh`）。EFI 包用 `sudo bash scripts/install-efi.sh /Volumes/EFI` 或手动部署。
 4. 用 `config/config.template.plist` 合并你自己的 OpenCore 配置（**必须重新生成 SMBIOS 序列号**）。
 5. 部署、重建 AuxKC、重启，然后运行 `scripts/verify-state.sh` 检查。
