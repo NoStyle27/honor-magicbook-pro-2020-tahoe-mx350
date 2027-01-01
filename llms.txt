@@ -14,7 +14,7 @@
 
 ## Downloads
 
-- [GitHub Release v1.2 assets](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2): runtime / 完整 OpenCore EFI / source / SHA256SUMS + 单文件 all-in-one（CI 生成）。
+- [GitHub Release v1.3 assets](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.3): runtime / 完整 OpenCore EFI / source / SHA256SUMS + 单文件 all-in-one（CI 生成）。
 
 - [dist/](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/tree/main/dist): runtime 打包、EFI 打包、源码包、SHA256SUMS。
 - 发布包直接从仓库 `dist/` 下载；源码也可以在 GitHub 的 Code → Download ZIP 获得。

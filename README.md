@@ -6,17 +6,19 @@
 
 ## ⬇️ 直接下载（已打包）
 
-**GitHub Release v1.2（所有文件都在这一页）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>**
+**GitHub Release v1.3（所有文件都在这一页）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.3>**
 
-> 🚀 **只想下载一个文件**：用 CI 合并的 [`mx350-tahoe-all-in-one-v1.2.tar.gz`](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/download/v1.2/mx350-tahoe-all-in-one-v1.2.tar.gz)（约 133 MB）。解压后同时得到 **runtime** 和 **完整 OpenCore EFI**，不用去别处找 kext、工具或 EFI。
+> ⚠️ 旧版 [v1.2](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2) 作为**有睡眠缺陷的历史记录**保留；它没有 `IOName`/`name` spoof 和唤醒恢复守护。请只用 v1.3。
+
+> 🚀 **只想下载一个文件**：用 CI 合并的 [`mx350-tahoe-all-in-one-v1.3.tar.gz`](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/download/v1.3/mx350-tahoe-all-in-one-v1.3.tar.gz)（约 133 MB）。解压后同时得到 **runtime** 和 **完整 OpenCore EFI**，不用去别处找 kext、工具或 EFI。
 >
 > ⚠️ 唯一不能打包的是 **NVIDIA 580.196.11 固件 `fw580`**（许可原因），需按 docs/02 从合法来源放入 `/usr/local/share/pascalgpu/fw580`；其余都在这一个 Release 里。
 
 | 下载 | 大小 | 内容 |
 |---|---:|---|
-| [mx350-tahoe-runtime-v1.2.tar.gz](dist/mx350-tahoe-runtime-v1.2.tar.gz) | 约 60 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、6 个 LaunchDaemon（含 `com.mx350.dgpu-wake-reset`）、文档与安装脚本 |
-| [mx350-tahoe-efi-v1.2.tar.gz](dist/mx350-tahoe-efi-v1.2.tar.gz) | 约 73 MB | **完整 OpenCore EFI**：完整 `EFI/`（ACPI / Drivers / Kexts / Resources / Tools / OpenCore.efi）；只带脱敏 config 模板，不含个人 SMBIOS；这就是本机 EFI 的打包 |
-| [mx350-tahoe-source-v1.2.tar.gz](dist/mx350-tahoe-source-v1.2.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、中文文档的完整快照（`.git`/`dist` 除外） |
+| [mx350-tahoe-runtime-v1.3.tar.gz](dist/mx350-tahoe-runtime-v1.3.tar.gz) | 约 60 MB | `/Library/GPUBundles`（NVMTLDriver + nvmtl）、已编译的 NMIntelFB/PG106Accel、`/usr/local` 工具、6 个 LaunchDaemon（含 `com.mx350.dgpu-wake-reset`）、文档与安装脚本 |
+| [mx350-tahoe-efi-v1.3.tar.gz](dist/mx350-tahoe-efi-v1.3.tar.gz) | 约 73 MB | **完整 OpenCore EFI**：完整 `EFI/`（ACPI / Drivers / Kexts / Resources / Tools / OpenCore.efi）；只带脱敏 config 模板，不含个人 SMBIOS；这就是本机 EFI 的打包 |
+| [mx350-tahoe-source-v1.3.tar.gz](dist/mx350-tahoe-source-v1.3.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、中文文档的完整快照（`.git`/`dist` 除外） |
 | [dist/SHA256SUMS.txt](dist/SHA256SUMS.txt) | — | 下载后先 `(cd dist && shasum -a 256 -c SHA256SUMS.txt)` |
 
 > 固件不进包（遵守上游与 NVIDIA 许可）：需要按 docs/02 从合法的 Linux 固件/NVIDIA 580.196.11 提取 `fw580` 到 `/usr/local/share/pascalgpu/fw580`。  
@@ -132,6 +134,8 @@ docs/
   05-sources-and-versions.md  版本、校验和、上游 commit/issue 索引
   06-changelog.md             本次从 10-15 fps 走过来时的关键提交记录
   07-two-solutions.md         ⭐ 两个方案的差异、切换与当前推荐（先看）
+  08-release-notes-v1.2.md   v1.2 历史缺陷记录（不要用于安装）
+  09-release-notes-v1.3.md   v1.3 当前发布说明（睡眠唤醒稳定化）
 config/
   config.igpu-primary.template.plist  方案 A（推荐）脱敏配置模板
   config.template.plist       方案 B（历史）脱敏配置模板

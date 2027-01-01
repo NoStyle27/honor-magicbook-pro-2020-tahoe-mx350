@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the runtime payload from dist/mx350-tahoe-runtime-v1.2.tar.gz (same directory layout).
+# Install the runtime payload from dist/mx350-tahoe-runtime-v1.3.tar.gz (same directory layout).
 # Run: sudo bash scripts/install-runtime.sh
 # It installs: /Library/GPUBundles, two /Library/Extensions kexts, /usr/local tools,
 #              /Library/LaunchDaemons plists; then rebuilds AuxKC.

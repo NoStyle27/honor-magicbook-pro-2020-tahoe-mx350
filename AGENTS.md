@@ -30,9 +30,9 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 ## 安装路径（一个 agent 的执行顺序）
 
 1. **下载并校验** `dist/` 下的三个归档（见 `agent-manifest.json` / `dist/SHA256SUMS.txt`）：
-   - `mx350-tahoe-runtime-v1.2.tar.gz` — `/Library/GPUBundles`、NMIntelFB/PG106Accel、`/usr/local` 工具、LaunchDaemons
-   - `mx350-tahoe-efi-v1.2.tar.gz` — `EFI/`（已删除个人 SMBIOS 配置，只有模板）
-   - `mx350-tahoe-source-v1.2.tar.gz` — 源码快照（GitHub 本身也有 tarball/zip）
+   - `mx350-tahoe-runtime-v1.3.tar.gz` — `/Library/GPUBundles`、NMIntelFB/PG106Accel、`/usr/local` 工具、LaunchDaemons
+   - `mx350-tahoe-efi-v1.3.tar.gz` — `EFI/`（已删除个人 SMBIOS 配置，只有模板）
+   - `mx350-tahoe-source-v1.3.tar.gz` — 源码快照（GitHub 本身也有 tarball/zip）
    用 `shasum -a 256` 对照 `dist/SHA256SUMS.txt`；校验失败不要解压。
 2. **NVIDIA 固件不在分发包里**（许可）。按 `docs/02-install-guide.md` 与上游说明，用户自行提供
    `linux-firmware` / NVIDIA 580.196.11 的 `fw580` 到 `/usr/local/share/pascalgpu/fw580`。

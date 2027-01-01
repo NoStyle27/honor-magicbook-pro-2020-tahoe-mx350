@@ -1,10 +1,10 @@
-# MX350 Tahoe v1.2 — 一文件部署包（runtime + 完整 OpenCore EFI）
+# MX350 Tahoe v1.3 — 一文件部署包（runtime + 完整 OpenCore EFI）
 
 这个压缩包把 **运行时分发（kext/GPU bundles/工具）** 和 **完整 OpenCore EFI** 合在同一个文件里；解压后得到：
 
 ```text
-mx350-tahoe-runtime-v1.2/    GPUBundles、NMIntelFB/PG106Accel、/usr/local 工具、LaunchDaemons、docs、config、scripts
-mx350-tahoe-efi-v1.2/        完整 EFI：EFI/BOOT、EFI/OC/{ACPI,Drivers,Kexts,Resources,Tools,OpenCore.efi} + 脱敏 config 模板
+mx350-tahoe-runtime-v1.3/    GPUBundles、NMIntelFB/PG106Accel、/usr/local 工具、LaunchDaemons、docs、config、scripts
+mx350-tahoe-efi-v1.3/        完整 EFI：EFI/BOOT、EFI/OC/{ACPI,Drivers,Kexts,Resources,Tools,OpenCore.efi} + 脱敏 config 模板
 ```
 
 ## 最短路径（已装好 macOS 的 iGPU 基线）
@@ -14,10 +14,10 @@ mx350-tahoe-efi-v1.2/        完整 EFI：EFI/BOOT、EFI/OC/{ACPI,Drivers,Kexts,
 3. 解压后按顺序：
 
 ```bash
-cd mx350-tahoe-runtime-v1.2
+cd mx350-tahoe-runtime-v1.3
 bash scripts/preflight.sh
 sudo bash scripts/install-runtime.sh
-cd ../mx350-tahoe-efi-v1.2
+cd ../mx350-tahoe-efi-v1.3
 sudo bash scripts/install-efi.sh /Volumes/EFI
 ```
 
@@ -26,6 +26,6 @@ sudo bash scripts/install-efi.sh /Volumes/EFI
 
 ## 注意
 
-- 完整 OpenCore 在 `mx350-tahoe-efi-v1.2/EFI/`；**个人 SMBIOS 与 NVIDIA 固件都不在包内**（前者隐私、后者许可）。
+- 完整 OpenCore 在 `mx350-tahoe-efi-v1.3/EFI/`；**个人 SMBIOS 与 NVIDIA 固件都不在包内**（前者隐私、后者许可）。
 - 不要混用方案 A/B 的 config 与 allowlist；A 的 iGPU `class-code` 必须删掉、`WindowServer` 必须被 allowlist deny。
 - 详细说明、切换与实测见仓库 `docs/07-two-solutions.md`、`docs/02-install-guide.md`。

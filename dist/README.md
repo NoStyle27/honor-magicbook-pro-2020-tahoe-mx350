@@ -2,13 +2,13 @@
 
 这个目录里的文件就是**不用自己拼上游**的下载包。
 
-**推荐从 GitHub Release v1.2 下载（含 CI 合并的 `mx350-tahoe-all-in-one-v1.2.tar.gz` 单文件一键包，约 133 MB）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.2>**（内容与这里的 dist 文件相同）。
+**推荐从 GitHub Release v1.3 下载（含 CI 合并的 `mx350-tahoe-all-in-one-v1.3.tar.gz` 单文件一键包，约 133 MB）：<https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.3>**（内容与这里的 dist 文件相同）。
 
 | 文件 | 大小 | 说明 |
 |---|---:|---|
-| [`mx350-tahoe-runtime-v1.2.tar.gz`](mx350-tahoe-runtime-v1.2.tar.gz) | 约 60 MB | 已编译 NMIntelFB 0.2.8 + PG106Accel 0.3.3、`/Library/GPUBundles`（NVMTLDriver + nvmtl）、`/usr/local` 工具、LaunchDaemon、文档/脚本 |
-| [`mx350-tahoe-efi-v1.2.tar.gz`](mx350-tahoe-efi-v1.2.tar.gz) | 约 73 MB | 同型号 EFI：ACPI / Drivers / Kexts / Resources / Tools / OpenCore.efi + 已脱敏 config 模板；**不含个人 SMBIOS** |
-| [`mx350-tahoe-source-v1.2.tar.gz`](mx350-tahoe-source-v1.2.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、文档的完整快照（`.git`/`dist` 除外） |
+| [`mx350-tahoe-runtime-v1.3.tar.gz`](mx350-tahoe-runtime-v1.3.tar.gz) | 约 60 MB | 已编译 NMIntelFB 0.2.8 + PG106Accel 0.3.3、`/Library/GPUBundles`（NVMTLDriver + nvmtl）、`/usr/local` 工具、LaunchDaemon、文档/脚本 |
+| [`mx350-tahoe-efi-v1.3.tar.gz`](mx350-tahoe-efi-v1.3.tar.gz) | 约 73 MB | 同型号 EFI：ACPI / Drivers / Kexts / Resources / Tools / OpenCore.efi + 已脱敏 config 模板；**不含个人 SMBIOS** |
+| [`mx350-tahoe-source-v1.3.tar.gz`](mx350-tahoe-source-v1.3.tar.gz) | 约 0.4 MB | 源码、补丁、prebuilt、文档的完整快照（`.git`/`dist` 除外） |
 | [`SHA256SUMS.txt`](SHA256SUMS.txt) | — | 校验清单 |
 
 **先校验再解压：**
@@ -34,9 +34,9 @@ shasum -a 256 -c SHA256SUMS.txt
 
 ```bash
 # 0. 先确认有 iGPU 安全 U 盘 EFI；备份 EFI 与 /Library 相关目录
-bash mx350-tahoe-runtime-v1.2/scripts/preflight.sh
-sudo bash mx350-tahoe-runtime-v1.2/scripts/install-runtime.sh
-sudo bash mx350-tahoe-efi-v1.2/scripts/install-efi.sh /Volumes/EFI
+bash mx350-tahoe-runtime-v1.3/scripts/preflight.sh
+sudo bash mx350-tahoe-runtime-v1.3/scripts/install-runtime.sh
+sudo bash mx350-tahoe-efi-v1.3/scripts/install-efi.sh /Volumes/EFI
 # 审核并编辑 EFI/OC/config.plist（用你自己的 SMBIOS），然后 ocvalidate
 ```
 

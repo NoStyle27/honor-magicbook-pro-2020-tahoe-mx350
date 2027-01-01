@@ -1,11 +1,11 @@
 #!/bin/bash
-# Copy the EFI payload from dist/mx350-tahoe-efi-v1.2.tar.gz to a mounted EFI System Partition.
+# Copy the EFI payload from dist/mx350-tahoe-efi-v1.3.tar.gz to a mounted EFI System Partition.
 # Usage: sudo bash scripts/install-efi.sh /Volumes/EFI
 # This keeps the target's existing config.plist (it does NOT fill in SMBIOS for you).
 set -euo pipefail
 if [ "${EUID:-$(id -u)}" -ne 0 ]; then echo '请用 sudo 运行' >&2; exit 1; fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-[ -d "$ROOT/EFI/OC" ] || { echo "找不到 EFI payload ($ROOT/EFI/OC)；请解压 mx350-tahoe-efi-v1.2.tar.gz 后在包根目录运行" >&2; exit 1; }
+[ -d "$ROOT/EFI/OC" ] || { echo "找不到 EFI payload ($ROOT/EFI/OC)；请解压 mx350-tahoe-efi-v1.3.tar.gz 后在包根目录运行" >&2; exit 1; }
 DST="${1:-}"
 [ -n "$DST" ] || { echo '用法: sudo bash scripts/install-efi.sh /Volumes/EFI'; exit 1; }
 if [ -d "$DST/EFI/OC" ]; then TARGET_EFI="$DST"; elif [ -d "$DST/OC" ]; then TARGET_EFI="$(dirname "$DST")"; else echo "在 $DST/EFI/OC 找不到可写的 EFI"; exit 1; fi
