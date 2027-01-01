@@ -1,7 +1,7 @@
 # 07 · 两种方案：iGPU 主渲染 + MX350 加速，或 MX350 接管内屏
 
-> 2026-12-31 05:45 的状态：本机 **当前运行方案 A**（iGPU 主显示 + MX350 headless Metal）。
-> 12-31 新增的睡眠修复（dGPU `IOName`/`name` spoof + 唤醒恢复守护）见下文，必须与配置模板一起使用。
+> 2027-01-02 04:20 的状态：本机 **当前运行方案 A**（iGPU 主显示 + MX350 headless Metal）。
+> 2026-12-31 新增的睡眠修复（dGPU `IOName`/`name` spoof + 唤醒恢复守护）及 2027-01-02 的稳定性修复见下文，必须与配置模板一起使用。
 > 方案 B 是这之前验证过的“MX350 接管内屏”，作为历史路线仍保留配置与说明；**不建议新用户使用 B**。
 
 ## 一句话对比
@@ -11,13 +11,28 @@
 | 内屏驱动 | `AppleIntelCFLGraphicsFramebuffer`（Apple 原生，Metal 3） | `NMIntelFB 0.2.8`（接管 eDP） |
 | WindowServer 合成 | **Intel UHD 630 原生 Metal** | MX350：`NVMTLDriver` → NVK → `PG106Accel` |
 | MX350 的角色 | **headless（离屏）Metal 设备**，只供显式选它的应用 | 同时做桌面合成 + 经 CPU 拷贝到 Intel 扫描内存 |
-| 桌面帧率/体感 | 与 iGPU 基线一致：顺滑 60Hz，Liquid Glass 正常 | 18–25 fps（Electron 有负载时），玻璃/动画不顺 |
+| 桌面帧率/体感 | 与纯 iGPU 基线一致：顺滑 60Hz，Liquid Glass 正常；**AirDrop 等原生体验一致** | 18–25 fps（Electron 有负载时），玻璃/动画不顺 |
 | 是否自动用 MX350 | 否。`MTLCreateSystemDefaultDevice()` = Intel；需用 `MTLCopyAllDevices()` 选它 | 是，WindowServer 默认就是它 |
-| 稳定性 | 23:12 起运行 20 分钟无 WindowServer 崩溃，正常登录 | 出现过 `pipeline: Vulkan is not up...` 崩溃循环；还有 `waiting for PG106FB` 启动竞态 |
+| 稳定性 | 2026-12-30 23:12 起运行 20 分钟无 WindowServer 崩溃，正常登录 | 出现过 `pipeline: Vulkan is not up...` 崩溃循环；还有 `waiting for PG106FB` 启动竞态 |
 | 睡眠/合盖 | ✅ 已恢复：`SleepDisabled=0`，不装 sleepguard；需 dGPU `IOName`/`name` spoof 和 `com.mx350.dgpu-wake-reset` | ⛔ 历史问题：S3 唤醒黑屏/panic，需 `SleepDisabled=1` + sleepguard |
 | 如何开启 | `config/config.igpu-primary.template.plist` + `config/nvmtl-allow.igpu-primary.txt` | `config/config.template.plist` + `config/nvmtl-allow.txt` |
 
-**结论：在“不破坏 iGPU 的 60fps 桌面与稳定性”的前提下，方案 A 是目前最优可用解。** 睡眠也已恢复正常（`SleepDisabled=0`，无需 `com.mx350.sleepguard`）。 它不是“把独显压到 100%”——我们无法让 WindowServer 安全使用 NVMTL，而且实测简单 Metal 计算 MX350 比 iGPU 还慢（见下）。
+**结论：** 如果目标是*不改动原生 iGPU 桌面体验，同时让支持多设备枚举的应用可以调用 MX350*，方案 A 可用。睡眠也已恢复正常（`SleepDisabled=0`，无需 `com.mx350.sleepguard`）。它不是“把独显压到 100%”——WindowServer 不使用 NVMTL，而且实测简单 Metal 计算 MX350 比 iGPU 还慢（见下）。如果只需要稳定桌面和睡眠、不会显式调用 MX350，纯 iGPU 基线更简单；两者的桌面、动画、隔空投送和输入设备体验相同。
+
+### 方案 A 与纯 iGPU 基线的区别
+
+| 对比项 | 纯 iGPU 基线（`config/config.safe-igpu.template.plist`） | 方案 A（`config/config.igpu-primary.template.plist`） |
+|---|---|---|
+| 内屏、WindowServer、Liquid Glass | iGPU 原生 | **相同**，不换显示驱动 |
+| Metal 设备 | 1 个 Intel | 2 个：Intel 仍是默认设备，另有 MX350 headless |
+| 应用自动使用 MX350 | 否 | 否；需应用用 `MTLCopyAllDevices()` 枚举后显式选择；不是自动 offload |
+| 简单 Metal 计算 | iGPU 更快 | 同一测试 MX350 慢 2.6–3.6 倍，不能保证通用加速 |
+| 隔空投送（AirDrop） | 正常 | 正常；与纯 iGPU 基线一致 |
+| 桌面动画、亮度、触控板、音频 | 正常 | 正常；与纯 iGPU 基线一致 |
+| 睡眠 / 合盖睡眠 | 正常、配置少 | 正常；但需保留 dGPU `IOName`/`name="#display"` spoof 与 `com.mx350.dgpu-wake-reset` |
+| 额外组件/复杂度 | 较低 | PascalGPU、PG106Accel、allowlist、DeviceProperties、唤醒恢复守护 |
+
+**选择建议：** 只需要稳定桌面和睡眠就选纯 iGPU 基线；确有能枚举并选择 MX350 的 Metal 应用，再选方案 A。方案 A 的优势是“零侵入原生显示体验 + 多一个可调用设备”，而不是“全系统自动加速”。
 
 ## 方案 A：iGPU 主显示 + MX350 headless 加速
 
@@ -71,7 +86,7 @@ log show ... | grep WindowServer ...
   NVMTLDriver: denied by list: no device for WindowServer
 ```
 
-`MTLCopyAllDevices()` 的结果（23:16 实测）：
+`MTLCopyAllDevices()` 的结果（2026-12-30 23:16 实测）：
 
 ```text
 [0] Intel(R) UHD Graphics 630  (lowPower=true, unified=true, 系统默认)
@@ -82,7 +97,7 @@ log show ... | grep WindowServer ...
 
 `MTLCreateSystemDefaultDevice()` 返回 Intel。系统应用/只拿默认设备的应用仍然走 iGPU；支持枚举 GPU 的软件才能挑 MX350。
 
-### 睡眠与唤醒：dGPU spoof 与自动恢复（2026-12-31）
+### 睡眠与唤醒：dGPU spoof 与自动恢复（2026-12-31 首修；2027-01-02 稳定化）
 
 **合盖不再睡眠的根因是 dGPU 的 `IONDRVFramebuffer`。**
 `IONDRVFramebuffer` 的匹配条件包含 `IONameMatch = "display"`；NVIDIA 的
@@ -117,15 +132,38 @@ AppleIntelCFLGraphicsFramebuffer + AppleBacklightExpert 仍正常
 
 runtime 中的 `com.mx350.dgpu-wake-reset` 在唤醒后检查状态：
 
-- PMU 未 ready：用 `pascalgpuctl reset`（DGPU ACPI OFF/ON + 重新 POST）恢复 GPU，
-  再 `mx350-prepare-vulkan`、`pmu580ctl boot`；
-- PMU ready：不 reset，只补 `pmu580ctl nafll-init` 和 `pmu580ctl lock 1442812`。
+- `PS-pmu580-ready=Yes`：不 reset，只补 `pmu580ctl nafll-init` 和 `pmu580ctl lock 1442812`。
+- PMU 未 ready：先 `pascalgpuctl reset`（DGPU ACPI OFF/ON + 重新 POST）。
+  - reset 返回 `0xe00002d5`（`fSession` 被活跃 NVK 客户端占用）时，运行
+    `mx350-cpclose`（PascalGPU 特权 selector 8，cp-chiudi）关闭会话，再重试 reset。
+  - 若 cp-close 也返回 `0xe00002d5`，说明 `PG106Accel` 占着 `fCmdLock`：
+    先 `kmutil unload -b com.nullmoth.PG106Accel`，reset 成功后
+    `kmutil load -p /Library/Extensions/PG106Accel.kext` 重新加载加速器。
+  - reset 成功后执行 `mx350-prepare-vulkan`；再运行允许列表内的 `listmetal`
+    （Metal probe）初始化一次 NVK，使 PMU 就绪；最后执行 `nafll-init` 和 `lock 1442812`。
 
-验证：唤醒后 `MTLCopyAllDevices()` 返回 2 个设备（Intel + NVIDIA MX350），
-MX350 Metal compute 校验通过；`PS-pmu580-ready=Yes`、`PS-nafll-lut-ready=Yes`。
-日志在 `/var/log/mx350-dgpu-wake-reset.log`。
-没有守护进程或守护进程未运行时，手动按上面的顺序执行同样命令也能恢复
-（从 `pascalgpuctl reset` 开始）。
+日志在 `/var/log/mx350-dgpu-wake-reset.log`。守护进程/辅助程序源码在
+`patches/source/mx350-dgpu-wake-reset/`（含 `mx350-cpclose.c`、`listmetal.swift`）。
+没有守护进程运行时，手动按同样的命令顺序也可以恢复。
+
+**2027-01-02 的实际验证（7 轮，均在本机同一启动内）：**
+
+| 轮次 | 时间（2027-01-02，UTC+8） | 结果 |
+|---|---|---|
+| 1 | 2027-01-02 03:46:42 唤醒 | 失败：reset busy，没有 cp-close 路径 |
+| 2 | 2027-01-02 03:51:16 唤醒 | 部分：cp-close 成功、reset 成功；PMU 需后续 Metal probe |
+| 3 | 2027-01-02 03:57:22 唤醒 | 通过：reset → probe → NAFLL 全链 |
+| 4 | 2027-01-02 04:00:01 合盖唤醒 | 失败：cp-close 也 busy（`PG106Accel` 持锁）；加入卸载回退 |
+| 5 | 2027-01-02 04:05:40 合盖唤醒 | 通过 |
+| 6 | 2027-01-02 04:08:49 合盖唤醒 | 通过 |
+| 7 | 2027-01-02 04:11:17 合盖唤醒 | 通过；连续 3 次合盖成功 |
+
+通过的标准：唤醒后 `MTLCopyAllDevices()` 返回 Intel + NVIDIA MX350，MX350 Metal compute
+校验通过，`PS-pmu580-ready=Yes`、`PS-nafll-lut-ready=Yes`。日志中能看到
+`cp-close`、`reset`、`metal probe`、`nafll-init` 的 `kr=0x0`。
+第 4 轮的 `PG106Accel` 回退是手动验证：卸载后立刻 `reset count=4` 成功，重新加载后
+`MTLCopyAllDevices()` 仍为 2。第 7 轮后 `PS-nv-fault-count` 保持为 1（第 4 轮失败留下），
+连续成功后没有继续增加。
 
 注意：唤醒后的前几秒 `AppleClamshellCausesSleep` 可能短暂仍为 No；
 等状态恢复、确认它为 Yes 后再合盖。不要把 dGPU 的 `IOName`/`name` 改回 `display`，
@@ -160,7 +198,7 @@ MX350 Metal compute 校验通过；`PS-pmu580-ready=Yes`、`PS-nafll-lut-ready=Y
 - `NMIntelFB` 接管 iGPU 显示，`PG106Accel` 走 `display-attached ... + render offload`，WindowServer 合成在 MX350，再 CPU 拷到 NMIntelFB 的 RAM 扫描缓冲。
 - 这个方案能证明 MX350 能工作、也能 1080p；但桌面 2D 合成付出每帧 `ram_wait` + copy 的代价：DSH/Electron 有负载时 18–25fps；暂停 Electron 的轻量 CA 动画平均约 53fps（仍不稳定 60）。锁屏/登录窗的色偏（l10r）与 16.1″ 尺寸等修复都是在这个方案里完成的。
 - 之后遇到的稳定性问题：
-  - WindowServer 的 `COREANIMATION` abort：`pipeline: Vulkan is not up in this process`（20:35、22:58 前的多次），之后 `CoreDisplay` 断言循环。
+  - WindowServer 的 `COREANIMATION` abort：`pipeline: Vulkan is not up in this process`（2026-12-30 20:35、22:58 前的多次），之后 `CoreDisplay` 断言循环。
   - 启动时 `PG106Accel` 错过 `NMIntelFB` 的 publish：`PG106AccelState = waiting for PG106FB`，`PG106AccelPollState ... c0=0`；`PS-pmu580-ready` 永远不出现，`mx350-pmu580-nafll` 超时。
   - 这些问题不是“装错 kext”，是两条方案的合成/启动时序限制；**方案 B 不要用于日常**。
 

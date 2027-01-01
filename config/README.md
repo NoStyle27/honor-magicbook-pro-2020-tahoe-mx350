@@ -27,6 +27,8 @@
 | `usr_local_sbin/mx350-lockwallpaper-guard.sh` | 上项守护的脚本 |
 | `launchdaemons/com.mx350.dgpu-wake-reset.plist` | 唤醒后恢复 MX350 的 LaunchDaemon（方案 A 必需；PMU 未 ready 时 reset，ready 时恢复 NAFLL） |
 | `usr_local_sbin/mx350-dgpu-wake-reset.sh` | 上项守护的脚本（runtime 同时装 `/usr/local/sbin/mx350-dgpu-wake-reset`） |
+| runtime `usr/local/sbin/mx350-cpclose` | reset busy 时以特权 cp-close 释放活跃 NVK 会话（源码见 patches/source） |
+| runtime `usr/local/sbin/listmetal` | reset 后的 Metal probe，使 NVK/PMU 就绪；已在 allowlist 中 |
 
 > ⚠️ 模板不是即插即用：`PlatformInfo → Generic` 的 `SystemSerialNumber / MLB / SystemUUID / ROM` 必须用 GenSMBIOS 重新生成，`SystemProductName = MacBookPro16,1`，再 `ocvalidate`。
 > ⚠️ 不要把 A、B 的配置混用。A 的 `class-code` 必须删掉、WindowServer 必须被 allowlist deny，否则会出现“卡+玻璃消失”或登录崩溃循环。详见 [../docs/07-two-solutions.md](../docs/07-two-solutions.md)。

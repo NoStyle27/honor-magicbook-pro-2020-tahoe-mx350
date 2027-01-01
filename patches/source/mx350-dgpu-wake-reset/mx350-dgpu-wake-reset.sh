@@ -24,14 +24,40 @@ else
       echo "prepare-vulkan rc=$?"
       break
     fi
+    if echo "$out" | /usr/bin/grep -q 'kr=0xe00002d5'; then
+      echo "reset busy (fSession active); cp-close via privileged user client"
+      /usr/local/sbin/mx350-cpclose
+      close_rc=$?
+      echo "cp-close rc=$close_rc"
+      if [ $close_rc -ne 0 ]; then
+        echo "cp-close also busy; unloading PG106Accel to drop the lock holder"
+        /usr/bin/kmutil unload -b com.nullmoth.PG106Accel
+        pg_unloaded=1
+        echo "PG106Accel unload rc=$?"
+        sleep 1
+      fi
+      continue
+    fi
     sleep 5
   done
 fi
+if [ "${pg_unloaded:-0}" = 1 ]; then
+  echo "reloading PG106Accel after GPU reset"
+  /usr/bin/kmutil load -p /Library/Extensions/PG106Accel.kext
+  echo "PG106Accel reload rc=$?"
+  sleep 2
+fi
+if ! pmu_ready && [ -x /usr/local/sbin/listmetal ]; then
+  echo "PMU580 not ready; running one-shot Metal probe to initialize NVK/PMU"
+  /usr/local/sbin/listmetal >/dev/null 2>&1
+  echo "metal probe rc=$?"
+  sleep 2
+fi
 if ! pmu_ready; then
-  for boottry in 1 2 3 4 5; do
+  for boottry in $(seq 1 20); do
     bout=$(/usr/local/bin/pmu580ctl boot 2>&1)
     echo "pmu580 boot attempt $boottry: $bout"
-    sleep 2
+    sleep 3
     pmu_ready && break
   done
 fi

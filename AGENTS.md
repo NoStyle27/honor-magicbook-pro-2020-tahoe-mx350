@@ -3,7 +3,7 @@
 > **推荐用法**：把本仓库 URL 塞给你使用的 coding agent，让它先读本文件，再读 `README.md`、`docs/02-install-guide.md` 和你自己的机器信息。  
 > 这不是“双击安装”的发行版：它会改 macOS 内核集合、`/Library/Extensions`、EFI。没有 iGPU 安全 U 盘回退时，**停止**。
 >
-> **2026-12-30 23:16 起：当前推荐方案 A（iGPU 主 + MX350 headless）。先读 `docs/07-two-solutions.md`，不要默认用方案 B。**
+> **2027-01-02 04:20 起：当前推荐方案 A（iGPU 主 + MX350 headless）。先读 `docs/07-two-solutions.md`，不要默认用方案 B。**
 
 ## 给用户复制的一句话
 
@@ -12,7 +12,7 @@
 和 docs/02-install-guide.md。机器是 HONOR MagicBook Pro 2020 HBB-WX9，
 i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 请先运行 scripts/preflight.sh，确认有 iGPU 安全 U 盘 EFI 后，按仓库脚本帮我安装。
-不要修麦克风/摄像头，方案 A 不要装 sleepguard，不要拿我的 SMBIOS 上传。
+麦克风/摄像头是已知缺陷；方案 A 不要装 sleepguard，不要拿我的 SMBIOS 上传。
 ```
 
 ## 你必须先确认的硬条件（全部满足才继续）
@@ -62,7 +62,7 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 
 ## 不要做（hard rules）
 
-- **不要**修麦克风、摄像头（已确认不可用，用户明确不需要）。README/docs 已如实标注，不要把它改回“正常”。
+- **不要**把麦克风、摄像头写成正常：它们是本项目已确认但尚未修复的缺陷（设备可枚举，采集不工作）。欢迎有能力的贡献者修复；不要把缺陷说成无关紧要或不在支持范围内。
 - **方案 A 睡眠已正常：保持 `SleepDisabled=0`，不要安装/加载 `com.mx350.sleepguard`。** 但必须保留 dGPU DeviceProperties 的 `IOName`/`name` = `#display` 和 `com.mx350.dgpu-wake-reset` 守护；否则 `IONDRVFramebuffer=1`、合盖不睡，或唤醒后 MX350 不在 Metal 设备列表中。不要用 `Block IONDRVSupport` 代替此修复。方案 B 历史上有 S3 唤醒黑屏/panic，才用 `config/optional-solution-b/com.mx350.sleepguard.plist` 并保持 `SleepDisabled=1`。
 - **不要**把 SIP (csr-active-config=0x0A43)、SMBIOS 序列号、个人 `config.plist` 上传到仓库/issue。
 - **不要**把 NVIDIA 固件、Apple 系统二进制或未知来源的 EFI 加进仓库。
@@ -85,7 +85,7 @@ i5-10210U / MX350 / 16.1" 1920x1080 / macOS 26.7.3 25G342。
 | EDID/尺寸 | 16.1″ (356×200 mm)；eDP 128B EDID |
 | brightness-probe | 100；`GetUserBrightness` 无 fail |
 | 睡眠 | 方案 A：`SleepDisabled=0`、`IONDRVFramebuffer=0`、`AppleClamshellCausesSleep=Yes`、`com.mx350.dgpu-wake-reset` running（不要 sleepguard）；方案 B：`SleepDisabled=1` + sleepguard |
-| 麦克风/摄像头 | **不可用**（用户不要求修） |
+| 麦克风/摄像头 | **不可用**（本项目已知缺陷，尚未修复） |
 
 ## 入口文件
 

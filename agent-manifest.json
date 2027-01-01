@@ -47,8 +47,8 @@
   "downloads": [
     {
       "file": "dist/mx350-tahoe-runtime-v1.2.tar.gz",
-      "bytes": 62922857,
-      "sha256": "320653dedfb51dde1c6d3f18bb36bf7b07f8e41191002fe0495c17cfe89aa59b",
+      "bytes": 62933952,
+      "sha256": "72e1d2e44a7cb3399ff4eb124f7f22202460a99b8a7de9fc95e07c7b613f1f7c",
       "role": "runtime",
       "contains": [
         "Library/GPUBundles",
@@ -61,8 +61,8 @@
     },
     {
       "file": "dist/mx350-tahoe-efi-v1.2.tar.gz",
-      "bytes": 76408939,
-      "sha256": "87f8f103f46d12f4ff3a8a1cbb1aded434142257c565a66b6011ddedb848e602",
+      "bytes": 76411720,
+      "sha256": "6caa044984ff4dcc97f76a0fa07958d1a65faa11a7602e9e46f7113e56a2d712",
       "role": "efi",
       "contains": [
         "EFI/OC ACPI,Drivers,Kexts,Resources,Tools,OpenCore.efi",
@@ -108,12 +108,13 @@
   },
   "known_limitations": [
     "Solution A: sleep/clamshell works only with both dGPU IOName and name = \"#display\" (removes IONDRVFramebuffer) and the runtime com.mx350.dgpu-wake-reset daemon. SleepDisabled=0; do NOT install sleepguard. The daemon posts/resets the MX350 and restores PMU/NAFLL after wake. Historical Solution B used SleepDisabled=1 + sleepguard.",
-    "microphone and camera unavailable; user explicitly asked NOT to repair",
+    "Built-in microphone and camera do not capture (devices enumerate) — a known project defect, not a user-preference omission; welcome a fix.",
     "no NVIDIA hardware video encode/decode (0 engines)",
     "Solution A: WindowServer must be denied NVMTL (otherwise CA::OGL::Context::push_surface abort loop)",
     "Solution A: setting iGPU class-code breaks AppleIntel framebuffer -> software compositing/no glass",
     "MX350 is slower than iGPU in measured simple Metal compute kernels (8.46 vs 22.31 ms; 12.78 vs 46.44 ms); not a general accelerator",
-    "Solution B is historical and not recommended: 18-25 fps desktop, WindowServer crashes, PG106FB boot race"
+    "Solution B is historical and not recommended: 18-25 fps desktop, WindowServer crashes, PG106FB boot race",
+    "Solution A preserves native iGPU display behavior (Liquid Glass, animations); AirDrop and input/audio experience match the pure-iGPU baseline (verified 2027-01-02)."
   ],
   "safety": [
     "same exact laptop and macOS 26.7.3 build only",

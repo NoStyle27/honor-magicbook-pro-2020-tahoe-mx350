@@ -2,7 +2,7 @@
 
 > 全部数字都是 2026-12-30 在本机 macOS 26.7.3 上实测。和 Windows 原生驱动没有做同一份跑分，下面的百分比是**按硬件规格与显示链路折算的估算**，不是包装成精确值的 benchmark。
 
-## 1. 最终版实测（18:11，重启后，1080p）
+## 1. 最终版实测（2026-12-30 18:11，重启后，1080p）
 
 采样方法：读 `ioreg -r -c PG106Accel -d 1 -w0` 的 `PG106AccelStats`，间隔 4 s 取差，连续 3 次，见 `scripts/measure-fps.py`。
 
@@ -22,7 +22,7 @@
 | `PS-nv-hw-channels-active` | 14（16 通道方案） |
 | CPU | ~2.43 GHz（115% nominal），`CPU_Speed_Limit=100`，无 thermal warning，swap 0 |
 
-**一个诚实的对比**：同一天 16:18 左右、在 DSH Desktop Electron 正在占满一个 CPU 核时，采样只有 10–15 fps（`ram_wait` 49–56 ms）。18:11 系统较闲时是 22–25 fps。因此这两组数字的差别**不能全部归功于 gamma10**；gamma10 修的是锁屏 l10r 色偏，不影响桌面路径。能确定的是：`ram_wait` 仍是每帧的主要成本。
+**一个诚实的对比**：2026-12-30 16:18 左右、在 DSH Desktop Electron 正在占满一个 CPU 核时，采样只有 10–15 fps（`ram_wait` 49–56 ms）。18:11 系统较闲时是 22–25 fps。因此这两组数字的差别**不能全部归功于 gamma10**；gamma10 修的是锁屏 l10r 色偏，不影响桌面路径。能确定的是：`ram_wait` 仍是每帧的主要成本。
 
 ## 2. 相对 Windows 原生驱动，大概是百分之多少？
 

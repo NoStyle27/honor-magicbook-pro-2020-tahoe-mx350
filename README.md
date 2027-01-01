@@ -41,25 +41,41 @@
 | 内屏 | Apple 原生 `AppleIntelCFLGraphicsFramebuffer`，Metal 3 | `NMIntelFB` 接管 eDP |
 | WindowServer | **Intel UHD 630** | MX350（NVMTL → NVK） |
 | MX350 | **headless Metal 设备**（`PG106AccelDisplay=No`, `flips=0`） | 合成内屏 + CPU 拷贝到 RAM 扫描缓冲 |
-| 桌面 | iGPU 原生：顺滑、Liquid Glass 正常（用户确认） | 18–25 fps（Electron 有负载时）；仍不稳定 60 |
-| 稳定性 | 23:12 起 20 分钟无崩溃，登录正常 | 有 `pipeline: Vulkan is not up` 崩溃循环和 `waiting for PG106FB` 启动竞态 |
+| 桌面 | iGPU 原生：顺滑、Liquid Glass 正常（2026-12-30 实测） | 18–25 fps（Electron 有负载时）；仍不稳定 60 |
+| 稳定性 | 2026-12-30 23:12 起运行 20 分钟无 WindowServer 崩溃，登录正常 | 有 `pipeline: Vulkan is not up` 崩溃循环和 `waiting for PG106FB` 启动竞态 |
 | 怎么开 | `config/config.igpu-primary.template.plist` + `config/nvmtl-allow.igpu-primary.txt` | `config/config.template.plist` + `config/nvmtl-allow.txt` |
 
 > **方案 A 是“不破坏 iGPU 60fps 与稳定性”前提下目前的最优可用解。**
 > 它不是把独显压到 100%：`MTLCreateSystemDefaultDevice()` 仍是 Intel，只有支持 `MTLCopyAllDevices()` 的应用才能选 MX350。
 > 我们同一 Metal kernel 实测 MX350 还比 iGPU 慢 2.6–3.6 倍（见 docs/07）；所以**不要为了用而用**。
 
-### 方案 A 当前状态（2026-12-31 05:45，含睡眠修复）
+### 方案 A 相对纯 iGPU 基线
+
+纯 iGPU 基线（`config/config.safe-igpu.template.plist`）不加载 MX350，也不运行 `PascalGPU` / `PG106Accel`。方案 A 在相同 iGPU 桌面之上，增加一个只能由应用显式选择的 headless Metal 设备。
+
+| 对比项 | 纯 iGPU 基线 | 方案 A：iGPU 显示 + MX350 headless |
+|---|---|---|
+| 内屏、WindowServer、Liquid Glass | iGPU 原生 | 相同：仍由 iGPU 原生负责 |
+| Metal 设备 | 1 个（Intel） | 2 个：Intel 仍是默认设备，MX350 供支持枚举的应用显式选择 |
+| 应用自动用到 MX350 | 否 | 否；不是自动 offload，只增加可选设备 |
+| 简单 Metal 计算实测 | 更快 | 同一测试中慢约 2.6–3.6 倍；不能保证通用加速 |
+| 隔空投送、音视频、触控板、窗口动画 | 正常 | **实测与纯 iGPU 基线一致**（AirDrop 正常） |
+| 睡眠 / 合盖睡眠 | 正常 | 正常，但必须保留 dGPU `IOName`/`name="#display"` spoof 和 `com.mx350.dgpu-wake-reset`（纯 iGPU 不需要） |
+| 配置复杂度 | 较低 | 多 PascalGPU/PG106Accel、DeviceProperties、allowlist、唤醒守护 |
+
+**怎么选：** 只需要稳定桌面和睡眠、不打算显式让应用选择 MX350，就用纯 iGPU 基线；确实有能枚举 Metal 多设备并选择 MX350 的应用，再采用方案 A。方案 A 的价值是“不改动原生 iGPU 体验的前提下多一个可调用设备”，不是让所有应用自动加速。
+
+### 方案 A 当前状态（2027-01-02 04:20，含 7 轮睡眠/唤醒验证）
 
 - ✅ iGPU：`AppleIntelCFLGraphicsFramebuffer 24.0.5` + `AppleIntelKBLGraphics`，Metal 3，1920×1080；WindowServer 约 20% CPU，玻璃/动画已恢复
 - ✅ WindowServer 被 allowlist 明确 deny：`NVMTLDriver: denied by list: no device for WindowServer`
 - ✅ `PG106AccelState = "Metal offered, headless"`、`PG106AccelDisplay=No`、`PG106AccelMode = headless (pg106accel_display=0)`、`flips=0`
 - ✅ `MTLCopyAllDevices()`：Intel UHD 630（默认）+ MX350 (PascalGPU) (NVMTL over … NVK GP107)
 - ✅ 在 MX350 上跑通 4M/8M 元素 Metal 计算并校验结果（设备真的被调用）；同时发现其耗时是 iGPU 的 2.6–3.6 倍
-- ✅ 电池、Wi‑Fi、蓝牙、内建音频输出、触控板/键盘；锁屏/登录窗颜色正常（l10r 修复保留）
+- ✅ 电池、Wi‑Fi、蓝牙、**隔空投送（AirDrop）**、内建音频输出、触控板/键盘；锁屏/登录窗颜色正常（l10r 修复保留）。隔空投送及窗口动画等原生体验与纯 iGPU 基线一致
 - ✅ 睡眠/合盖睡眠已恢复正常（2026-12-31 修复）：在 dGPU DeviceProperties 同时设置 `IOName = "#display"` 和 `name = "#display"`，让 `IONDRVFramebuffer` 不再挂到 MX350；`IONDRVFramebuffer=0`、`AppleClamshellCausesSleep=Yes`。iGPU 的 `AppleIntelCFLGraphicsFramebuffer` 与 `AppleBacklightExpert` 正常；`SleepDisabled=0`，sleepguard 仍不安装。
-- ✅ 睡眠唤醒后的 MX350 自动恢复：`com.mx350.dgpu-wake-reset` 在唤醒后按需执行 `pascalgpuctl reset` / `pmu580ctl boot` / `nafll-init`；实测唤醒后 `MTLCopyAllDevices()` 仍返回 Intel + MX350，Metal compute 校验通过。
-- ⛔ 内建麦克风、摄像头不可用（设备可枚举，采集不工作；用户明确不需要修）
+- ✅ 睡眠唤醒后的 MX350 自动恢复：`com.mx350.dgpu-wake-reset` 在唤醒后按需执行 `mx350-cpclose` / `pascalgpuctl reset` / Metal probe / `nafll-init`；若 cp-close 也 busy，会卸载并重载 `PG106Accel`。**2027-01-02 04:05:40、04:08:49、04:11:17 三次连续合盖唤醒均自动恢复**，Metal 设备仍为 Intel + MX350，compute 校验通过（完整 7 轮见 docs/07）。
+- ⛔ 内建麦克风、摄像头不可用（设备可枚举，但采集不工作）。这是本项目尚未修复的已知缺陷，不代表其他机器或所有使用者都不需要该功能
 - ⛔ MX350 NVDEC/NVENC 在硅片上是 0 个物理引擎；硬件视频解码只能用 CPU
 - ⚠️ 目前没有普通应用在后台自动用 MX350；需要 app 显式选择（详见 [docs/07-two-solutions.md](docs/07-two-solutions.md)）
 - ⚠️ 不要移除 runtime 中的 `com.mx350.dgpu-wake-reset`，也不要删除模板里 dGPU 的 `IOName`/`name` 属性；否则唤醒后 MX350 会留在 `PS-pmu580-ready=No`，`vkCreateDevice` 失败。

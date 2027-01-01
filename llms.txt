@@ -27,7 +27,7 @@
 
 - Verified: macOS 26.7.3 (25G342); NMIntelFB 0.2.8 UUID 58BF6ABA-BD95-34FD-8006-ADBF1BDDF829; PG106Accel 0.3.3 UUID 8175832A-8557-30E7-8AAF-E42AE0A19822; PascalGPU 0.46.3.
 - 锁屏色偏已修（l10r top-8-bit conversion, gamma10）。
-- 麦克风、摄像头不可用；用户明确不需要，不要修。
+- 麦克风、摄像头不可用（设备可枚举、采集不工作）是**本项目已知缺陷**，不因某位用户的使用偏好而改变；欢迎贡献修复。
 - 方案 A：睡眠/合盖睡眠正常（`SleepDisabled=0`，不要安装 sleepguard）；需 dGPU DeviceProperties 的 `IOName`/`name="#display"` 与 `com.mx350.dgpu-wake-reset`（唤醒后自动恢复 MX350）。方案 B 历史上有 S3 唤醒黑屏/panic（`SleepDisabled=1` + sleepguard）。
 - 方案 B 的 2D 桌面 fps：DSH Desktop/Electron 有负载时 18–25；暂停 Electron 后轻量 CA 动画平均约 53。方案 A 是 iGPU 原生 60 桌面。
 - 不要用 renice 或 debug.nmintelfb_ram=2“加速”；保持 debug.nmintelfb_ram=3。

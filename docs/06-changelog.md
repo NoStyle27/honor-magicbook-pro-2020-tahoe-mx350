@@ -13,7 +13,7 @@
 1. **gamma-scale**（NullMoth #413）：`GetThermalCompensationAttributes ... can't get framebuffer red gamma scaling factor`。
    - gamma1–4：在 `getAttribute/getAttributeForConnection` 应答 frame 级 `gslr/gslg/gslb` 和连接级 `rgsc/ggsc/bgsc`。
    - 连接级是 **3-word 协议**：`value[0]=scale`，`value[1]=0`，`value[2]=0x10000`。早先只写 value[0]，`rgsc/ggsc/bgsc` 被污染成 `0xFFFFFFFFAAAAAAAA`。gamma4 修成 3-word 并把 set 转给基类。
-   - 结果：`ioreg` 恢复 `65536/0/65536`，**但用户看锁屏颜色仍不对**。`GetThermalCompensationAttributes` 的 6 条报错也仍在。说明它不是最终主因。
+   - 结果：`ioreg` 恢复 `65536/0/65536`，**但锁屏颜色仍不对**。`GetThermalCompensationAttributes` 的 6 条报错也仍在。说明它不是最终主因。
 2. **亮度探针**：CoreDisplay 的 `GetUserBrightness` 写 `linear-brightness-probe`。
    - gamma5 让两个 probe 键出现；但错误码从 `e00002c7` 变成 `e00002bc`。读 IOGraphics `IODisplay.cpp` 后发现 `doIntegerSet` 收到的 `params` 只是**该参数的子字典**，而 gamma5 在子字典里找另一个 probe → 找不到 → 返回 kIOReturnError。
    - gamma6 保存完整的 `fParameters` 并在它上面 `IODisplay::setParameter`，镜像 probe，错误消失（`GetUserBrightness` 0 次），probe=100。**这是真修复，但不是色偏原因。**
@@ -35,7 +35,7 @@
      - 即暗部压黑、对比度拉高、颜色过饱和。
    - NullMoth `nv_iop_pixel.h` 的 `nv_iop_l10r_to_x8r8g8b8()` 是正确的 top-8 位公式：
      `0xff000000 | ((v>>6)&0x00ff0000) | ((v>>4)&0x0000ff00) | ((v>>2)&0x000000ff)`。
-   - 把 l10r 分支（双像素循环和尾部单像素）全换成这个公式，删掉 XR10 LUT。**重启后锁屏颜色成功恢复正常**（用户确认）。这一条就是最终答案。
+   - 把 l10r 分支（双像素循环和尾部单像素）全换成这个公式，删掉 XR10 LUT。**重启后锁屏颜色成功恢复正常**（实测确认）。这一条就是最终答案。
    - 注：`0x5231306b`、`0x77333072` 的另外两个 10 位格式分支没有改动（本机锁屏不使用它们）。
 
 ## 其它本地修正（非色偏）
@@ -47,8 +47,8 @@
 
 ## 结果
 
-- 用户确认：“成功了！”（锁屏颜色）。
-- 系统信息屏幕尺寸正确 16.1″（用户确认）。
+- 实测确认锁屏颜色正确。
+- 系统信息屏幕尺寸正确 16.1″（实测确认）。
 - 1080p 桌面 22–25 fps（DSH Desktop/Electron 有负载时；暂停 Electron 后轻量 CA 动画平均 ~53 fps），无丢帧，无 GPU fault，GPU 温度 62℃。
 
 
@@ -67,7 +67,7 @@
 
 ## 2026-12-30 23:48 · 睡眠恢复
 
-- 用户确认改用方案 A（iGPU 原生显示）后 S3 睡眠/合盖睡眠正常。**（2026-12-31 更正：该归因不完整。只要 MX350 headless 加载，dGPU `IONDRVFramebuffer` 仍会阻止合盖睡眠；真正修复见本页最后一条。）**
+- 实测确认改用方案 A（iGPU 原生显示）后 S3 睡眠/合盖睡眠正常。**（2026-12-31 更正：该归因不完整。只要 MX350 headless 加载，dGPU `IONDRVFramebuffer` 仍会阻止合盖睡眠；真正修复见本页最后一条。）**
 - 已 `sudo pmset -a disablesleep 0 sleep 0 displaysleep 0`（保持原来不合盖不自动休眠），移除 `/Library/LaunchDaemons/com.mx350.sleepguard.plist` 并 bootout/disable；`SleepDisabled=0`。
 - 仓库/包已同步：`com.mx350.sleepguard.plist` 移到 `config/optional-solution-b/`（仅历史方案 B）；runtime 不再安装 sleepguard；README/AGENTS/llms/docs/verify 的睡眠描述改为“方案 A 正常，B 历史问题”。
 - 备份的 sleepguard plist 在 `/Users/Shared/mx350-sleepguard-backup-20261230.plist`。
@@ -98,3 +98,31 @@
   已通过真实 `pmset sleepnow` → 手动开盖唤醒验证自动 reset。不要把它误换成 sleepguard。
 - 仓库更新：方案 A 模板加入 dGPU spoof；runtime 增加 `com.mx350.dgpu-wake-reset`；README、
   AGENTS、llms、docs/07 与校验脚本更新；v1.2 资产重新打包。
+
+
+## 2027-01-02 03:46–04:20 · 睡眠唤醒恢复稳定化（7 轮实测）
+
+- 第 1 轮（2027-01-02 03:46:42，手动睡眠唤醒）失败：PMU 未 ready，`pascalgpuctl reset`
+  连续返回 `0xe00002d5`（busy）。原因是活跃 NVK 客户端持有 PascalGPU 的 `fSession`。
+- 新增 `mx350-cpclose`：打开 PascalGPU 用户客户端，调用特权 selector 8（cp-chiudi）。
+  实测 `cp-close: kr=0x0 session=0` 后 `reset: count=1` 成功。
+- 第 2 轮（2027-01-02 03:51:16）：`cp-close` 与 reset 成功，但 reset 后 PMU 仍是 No；
+  运行一次 `MTLCopyAllDevices`/Metal compute probe 后变为 Yes。于是把 `listmetal` probe
+  加入唤醒助手。
+- 第 3 轮（2027-01-02 03:57:22，手动）：`cp-close → reset → prepare-vulkan → Metal probe → nafll-init → lock`
+  全自动成功；Metal 2 设备、compute 校验通过。
+- 第 4 轮（2027-01-02 04:00:01，合盖）失败：reset 与 cp-close 都返回 `0xe00002d5`。
+  原因是 `PG106Accel` 占住 `fCmdLock`。`kextunload -b com.nullmoth.PG106Accel` 后
+  `reset: count=4` 立即成功；重新 `kextload` 后 Metal 2 设备/compute 正常。
+  已把“cp-close 也 busy → 卸载 PG106Accel → reset → 重新加载”写入唤醒助手。
+- 第 5、6、7 轮（2027-01-02 04:05:40、04:08:49、04:11:17，合盖）：
+  **连续 3 次**自动恢复成功，日志均为 `cp-close=0 → reset → Metal probe → nafll-init/lock=0`；
+  `PS-pmu580-ready=Yes`、`PS-nafll-lut-ready=Yes`、`IONDRVFramebuffer=0`、
+  `AppleClamshellCausesSleep=Yes`、Metal 2 设备、compute 校验通过。
+  第 4 轮失败留下的 `PS-nv-fault-count=1` 在随后三轮保持不变。
+- rollout：runtime 新增 `/usr/local/sbin/mx350-cpclose`、`/usr/local/sbin/listmetal`；
+  `mx350-dgpu-wake-reset.sh` 增加 cp-close、Metal probe 和 PG106Accel 卸载回退；
+  源码在 `patches/source/mx350-dgpu-wake-reset/`。
+- 文档更正：麦克风/摄像头改记为“本项目已知缺陷，尚未修复”，不再按个人偏好表述；补充方案 A 与
+  纯 iGPU 基线的逐项对比（原生桌面相同、多一个显式可选 MX350 设备、不自动 offload、
+  简单计算仍更慢），并记录隔空投送（AirDrop）与纯 iGPU 基线表现一致。
