@@ -64,6 +64,22 @@ jobs:
         run: |
           if gh release view v1.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release edit v1.2 --repo "$GITHUB_REPOSITORY" --prerelease \
-              --title "v1.2 — 历史版本（睡眠缺陷记录，已由 v1.3 取代）" \
+              --title "v1.2 — 历史版本：方案 A + 方案 B（睡眠缺陷记录，已由 v1.3 取代）" \
               --notes-file docs/08-release-notes-v1.2.md
+          fi
+      - name: Label v1.1 as historical solution-B record
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            body=$(gh release view v1.1 --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+            if ! printf '%s' "$body" | grep -q '方案标注：v1.1'; then
+              {
+                printf '%s\n\n' '> **方案标注：v1.1 只有方案 B（MX350 接管内屏）**。方案 A（iGPU 主 + MX350 headless）从 v1.2 开始引入；当前推荐 v1.3。'
+                printf '%s\n' "$body"
+              } > /tmp/v1.1-notes.md
+              gh release edit v1.1 --repo "$GITHUB_REPOSITORY" \
+                --title "v1.1 — 方案 B（MX350 接管内屏）历史版：runtime + EFI + source 包" \
+                --notes-file /tmp/v1.1-notes.md
+            fi
           fi

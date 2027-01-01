@@ -4,6 +4,8 @@
 > 已修复的当前版本是 [v1.3](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.3)，
 > 安装请看仓库根目录的 [README.md](../README.md) 与 [docs/07-two-solutions.md](07-two-solutions.md)。
 
+**方案标注：v1.2 同时包含方案 A（iGPU 主 + MX350 headless）与方案 B（MX350 接管内屏）。**
+
 v1.2 是 2026-12-30 两次打包的版本，阶段成果包括：
 
 - 提出方案 A：iGPU 原生显示 + MX350 headless Metal；

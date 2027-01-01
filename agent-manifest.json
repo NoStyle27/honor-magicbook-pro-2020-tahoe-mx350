@@ -47,8 +47,8 @@
   "downloads": [
     {
       "file": "dist/mx350-tahoe-runtime-v1.3.tar.gz",
-      "bytes": 62933811,
-      "sha256": "dceb9c2f4034b400073258f809514ae04c7bfb4895ccc2265a6671a9f7bbc9cc",
+      "bytes": 62933762,
+      "sha256": "57ed2e1a2f4b242582d11d1fceb38abd4535408dd28117eab6718bcb390f931b",
       "role": "runtime",
       "contains": [
         "Library/GPUBundles",
@@ -61,8 +61,8 @@
     },
     {
       "file": "dist/mx350-tahoe-efi-v1.3.tar.gz",
-      "bytes": 76411679,
-      "sha256": "cab6620c349b5f09931303ab81c701369a5ae9d8362f389c92a78cebba5e7c57",
+      "bytes": 76411702,
+      "sha256": "4696e6dae6c606486f08b393dcff6a9da806b25137327eb06b5d60b5f23648b9",
       "role": "efi",
       "contains": [
         "EFI/OC ACPI,Drivers,Kexts,Resources,Tools,OpenCore.efi",
