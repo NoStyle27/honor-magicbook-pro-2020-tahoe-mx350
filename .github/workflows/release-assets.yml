@@ -71,15 +71,18 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            body=$(gh release view v1.1 --repo "$GITHUB_REPOSITORY" --json body --jq .body)
-            if ! printf '%s' "$body" | grep -q '方案标注：v1.1'; then
-              {
-                printf '%s\n\n' '> **方案标注：v1.1 只有方案 B（MX350 接管内屏）**。方案 A（iGPU 主 + MX350 headless）从 v1.2 开始引入；当前推荐 v1.3。'
-                printf '%s\n' "$body"
-              } > /tmp/v1.1-notes.md
-              gh release edit v1.1 --repo "$GITHUB_REPOSITORY" \
-                --title "v1.1 — 方案 B（MX350 接管内屏）历史版：runtime + EFI + source 包" \
-                --notes-file /tmp/v1.1-notes.md
-            fi
-          fi
+          cat > /tmp/v1.1-notes.md <<'EOF'
+          # MX350 Tahoe v1.1 — 方案 B（MX350 接管内屏）历史版
+
+          > **方案标注：v1.1 只有方案 B（MX350 接管内屏）**。方案 A（iGPU 主 + MX350 headless）从 v1.2 开始引入；v1.3 是当前推荐版本（睡眠唤醒稳定化）。
+
+          2026-12-30 发布。该版本提供 runtime / EFI / source 三个下载包以及 AGENTS.md 与 agent-manifest；当时的显示路线是 MX350 接管内屏（后称方案 B）。
+
+          v1.1 没有方案 A，也没有 v1.3 的睡眠/唤醒修复。当前安装请使用 [v1.3](https://github.com/NoStyle27/honor-magicbook-pro-2020-tahoe-mx350/releases/tag/v1.3)。
+
+          - v1.2 同时包含方案 A 与方案 B，并保留为有睡眠缺陷的历史记录。
+
+          EOF
+          gh release edit v1.1 --repo "$GITHUB_REPOSITORY" \
+            --title "v1.1 — 方案 B（MX350 接管内屏）历史版：runtime + EFI + source 包" \
+            --notes-file /tmp/v1.1-notes.md

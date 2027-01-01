@@ -1,3 +1,3 @@
 57ed2e1a2f4b242582d11d1fceb38abd4535408dd28117eab6718bcb390f931b  mx350-tahoe-runtime-v1.3.tar.gz
 4696e6dae6c606486f08b393dcff6a9da806b25137327eb06b5d60b5f23648b9  mx350-tahoe-efi-v1.3.tar.gz
-af62b63d46f7b6081f98c83aaa462f1ec7782caac209f6cdfab8df5e902f30f6  mx350-tahoe-source-v1.3.tar.gz
+7d0b107a1841ceda33ec26eb5bea101f11bea0f84ae045d64073524052b6fe68  mx350-tahoe-source-v1.3.tar.gz
